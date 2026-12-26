@@ -1,0 +1,40 @@
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title><%= typeof title !== 'undefined' ? title + ' — GASTRA' : 'GASTRA — Monitor Gas LPG' %></title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        fontFamily: { sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'] },
+        colors: {
+          ink: '#1A202C',
+          muted: '#64748B',
+          line: '#E2E8F0',
+          surface: '#F4F6F8',
+          primary: '#0F766E',
+          primaryDark: '#0B5C57',
+          danger: '#DC2626',
+          warn: '#D97706',
+          safe: '#059669',
+        },
+        boxShadow: {
+          card: '0 1px 3px rgba(16,24,40,.08)',
+          pop: '0 8px 24px rgba(16,24,40,.12)',
+        },
+        borderRadius: { xl2: '14px' },
+      },
+    },
+  };
+</script>
+<link rel="stylesheet" href="/css/app.css" />
+<!-- Chart.js di-host sendiri (src/public/js/vendor) agar tidak bergantung CDN eksternal
+     yang bisa diblokir jaringan/DNS pengguna — penyebab gauge & grafik tidak tampil. -->
+<script src="/js/vendor/chart.umd.js"></script>
+<!-- Adapter tanggal lokal untuk skala waktu (type:'time'). WAJIB setelah
+     chart.umd.js: tanpa adapter, pembuatan chart ber-skala waktu melempar error. -->
+<script src="/js/vendor/chart-adapter-date.js"></script>
+<script src="/socket.io/socket.io.js"></script>

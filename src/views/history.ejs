@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <%- include('partials/head', { title: 'Riwayat' }) %>
+</head>
+<body class="bg-surface text-ink font-sans antialiased">
+  <%- include('partials/sidebar', { active: 'history' }) %>
+  <div class="md:pl-64 min-h-screen flex flex-col">
+    <%- include('partials/topbar', { title: 'Riwayat', user, mustChangePassword }) %>
+
+    <main class="flex-1 px-4 md:px-8 py-5 md:py-7 max-w-6xl w-full mx-auto space-y-5">
+      <section class="card">
+        <h2 class="font-bold text-base md:text-lg">Filter Waktu</h2>
+        <p class="text-[13px] text-muted mb-4">Lihat data per hari, minggu, bulan, tahun, atau rentang sendiri</p>
+        <div class="flex flex-wrap gap-2 mb-4" id="preset-btns">
+          <button data-preset="today" class="chip chip-active">Hari ini</button>
+          <button data-preset="week" class="chip">Minggu ini</button>
+          <button data-preset="month" class="chip">Bulan ini</button>
+          <button data-preset="year" class="chip">Tahun ini</button>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+          <div>
+            <label class="field-label" for="f-from">Dari tanggal</label>
+            <input id="f-from" type="date" class="field" />
+          </div>
+          <div>
+            <label class="field-label" for="f-to">Sampai tanggal</label>
+            <input id="f-to" type="date" class="field" />
+          </div>
+          <div>
+            <label class="field-label" for="f-status">Status</label>
+            <select id="f-status" class="field">
+              <option value="">Semua status</option>
+              <option value="AMAN">Aman</option>
+              <option value="WASPADA">Waspada</option>
+              <option value="BAHAYA">Bahaya</option>
+            </select>
+          </div>
+          <button id="btn-apply" class="btn-primary">Tampilkan</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 class="font-bold text-base md:text-lg mb-1">Grafik</h2>
+        <p class="text-[13px] text-muted mb-3">Otomatis diringkas agar tetap cepat walau data ribuan baris</p>
+        <div class="chart-wrap"><canvas id="hist-chart"></canvas></div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4">
+          <div class="stat-box"><p class="stat-label">Tertinggi</p><p class="stat-val" id="st-max">—</p></div>
+          <div class="stat-box"><p class="stat-label">Rata-rata</p><p class="stat-val" id="st-avg">—</p></div>
+          <div class="stat-box"><p class="stat-label">Jumlah data</p><p class="stat-val" id="st-count">—</p></div>
+          <div class="stat-box"><p class="stat-label">Kejadian bahaya</p><p class="stat-val" id="st-bahaya">—</p></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="font-bold text-base md:text-lg">Tabel Data</h2>
+          <button id="btn-csv" class="btn-secondary text-sm">Unduh CSV</button>
+        </div>
+        <div class="overflow-x-auto -mx-5 px-5">
+          <table class="table">
+            <thead>
+              <tr><th>Waktu</th><th>Kadar (ppm)</th><th>Status</th></tr>
+            </thead>
+            <tbody id="tbl-body">
+              <tr><td colspan="3" class="text-center text-muted">Memuat…</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="flex items-center justify-between mt-4">
+          <p id="pg-info" class="text-sm text-muted">—</p>
+          <div class="flex gap-2">
+            <button id="pg-prev" class="btn-secondary text-sm">Sebelumnya</button>
+            <button id="pg-next" class="btn-secondary text-sm">Berikutnya</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="flex items-center justify-between mb-3 gap-3">
+          <div>
+            <h2 class="font-bold text-base md:text-lg">Log Suhu Lemari &amp; Estimasi Gas</h2>
+            <p class="text-[13px] text-muted">Dicatat berkala oleh logger dari topik env perangkat</p>
+          </div>
+          <button id="btn-csv-env" class="btn-secondary text-sm">Unduh CSV</button>
+        </div>
+        <div class="overflow-x-auto -mx-5 px-5">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Waktu</th>
+                <th>Suhu (°C)</th>
+                <th>Kelembapan (%)</th>
+                <th>Berat (kg)</th>
+                <th>Estimasi Gas (%)</th>
+                <th>Gas (kg)</th>
+              </tr>
+            </thead>
+            <tbody id="env-tbl-body">
+              <tr><td colspan="6" class="text-center text-muted">Memuat…</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="flex items-center justify-between mt-4">
+          <p id="env-pg-info" class="text-sm text-muted">—</p>
+          <div class="flex gap-2">
+            <button id="env-pg-prev" class="btn-secondary text-sm">Sebelumnya</button>
+            <button id="env-pg-next" class="btn-secondary text-sm">Berikutnya</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <audio id="alarm-audio" src="/sound/notification.wav" preload="auto"></audio>
+  <div id="toast" class="toast hidden"></div>
+  <script src="/js/app.js"></script>
+  <script src="/js/notify.js"></script>
+  <script src="/js/history.js"></script>
+</body>
+</html>

@@ -1,0 +1,39 @@
+{
+  "name": "gastra",
+  "version": "1.0.0",
+  "description": "Gastra - Sistem Monitoring dan Pendeteksi Kebocoran Gas LPG untuk UMKM",
+  "main": "index.js",
+  "scripts": {
+    "migrate": "npx prisma migrate dev --name init --schema=src/prisma/schema.prisma",
+    "migrate-seed": "npx prisma migrate dev --name init --schema=src/prisma/schema.prisma && node src/prisma/seed.js",
+    "deploy": "npx prisma migrate deploy --schema=src/prisma/schema.prisma",
+    "generate": "npx prisma generate --schema=src/prisma/schema.prisma",
+    "reset-db": "npx prisma migrate reset --schema=src/prisma/schema.prisma",
+    "studio": "npx prisma studio --schema=src/prisma/schema.prisma",
+    "seed": "node src/prisma/seed.js",
+    "dev": "nodemon index.js",
+    "start": "node index.js",
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "mqtt-check": "node src/utils/mqtt-check.js"
+  },
+  "keywords": [],
+  "author": "Muhammad Lutfi Nur Anendi",
+  "license": "ISC",
+  "dependencies": {
+    "@prisma/client": "^5.22.0",
+    "ejs": "^3.1.10",
+    "bcryptjs": "^3.0.3",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.5",
+    "express": "^5.2.1",
+    "jsonwebtoken": "^9.0.3",
+    "mqtt": "^5.16.0",
+    "mysql2": "^3.24.5",
+    "socket.io": "^4.8.4"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.7",
+    "prisma": "^5.22.0"
+  }
+}

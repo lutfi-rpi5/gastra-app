@@ -1,0 +1,39 @@
+<header class="sticky top-0 z-20 bg-white border-b border-line">
+  <div class="flex items-center gap-3 px-4 md:px-8 h-16">
+    <button id="btn-menu" class="md:hidden w-10 h-10 rounded-lg border border-line flex items-center justify-center" aria-label="Buka menu">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    </button>
+    <div class="min-w-0">
+      <h1 class="font-bold text-ink text-base md:text-lg leading-tight truncate"><%= typeof title !== 'undefined' ? title : 'Dashboard' %></h1>
+      <p class="text-xs text-muted hidden sm:block">Pemantauan gas LPG dapur bakery 24/7</p>
+    </div>
+    <div class="ml-auto flex items-center gap-2 md:gap-3">
+      <div id="device-pill" class="device-pill device-unknown">
+        <span id="device-dot" class="device-dot"></span>
+        <span id="device-text" class="font-semibold">Menghubungkan…</span>
+      </div>
+      <div class="hidden sm:flex items-center gap-2 pl-3 border-l border-line">
+        <div class="w-9 h-9 rounded-full bg-primary/10 text-primary font-bold flex items-center justify-center text-sm">
+          <%= user ? user.username.charAt(0).toUpperCase() : 'A' %>
+        </div>
+        <div class="leading-tight">
+          <p class="text-sm font-bold text-ink"><%= user ? user.username : '' %></p>
+          <a href="/logout" class="text-xs text-muted hover:text-danger font-medium">Keluar</a>
+        </div>
+      </div>
+      <a href="/logout" class="sm:hidden text-xs font-semibold text-muted border border-line rounded-lg px-3 py-2">Keluar</a>
+    </div>
+  </div>
+  <% if (typeof mustChangePassword !== 'undefined' && mustChangePassword) { %>
+  <div class="bg-amber-50 border-t border-amber-200 px-4 md:px-8 py-2.5 flex items-start md:items-center gap-3">
+    <svg class="shrink-0 mt-0.5" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#D97706" stroke-width="2"><path d="M12 9v4m0 4h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
+    <p class="text-[13px] text-amber-800 font-medium">
+      Anda masih memakai <span class="font-bold">kata sandi bawaan</span>. Demi keamanan, segera ganti di
+      <a href="/settings" class="font-bold underline">Pengaturan → Akun</a>.
+    </p>
+  </div>
+  <% } %>
+  <div id="danger-banner" class="hidden bg-danger px-4 md:px-8 py-2.5">
+    <p class="text-[13px] md:text-sm text-white font-bold text-center tracking-wide">BAHAYA — Konsentrasi gas tinggi terdeteksi. Matikan sumber gas, buka ventilasi, jangan nyalakan api/listrik.</p>
+  </div>
+</header>

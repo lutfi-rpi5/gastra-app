@@ -1,0 +1,3 @@
+-- AlterTable
+ALTER TABLE `app_settings` ADD COLUMN `dangerPpm` DOUBLE NOT NULL DEFAULT 2000,
+    ADD COLUMN `warnPpm` DOUBLE NOT NULL DEFAULT 1000;

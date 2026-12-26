@@ -1,0 +1,37 @@
+<aside id="sidebar" class="fixed inset-y-0 left-0 z-40 w-64 bg-white border-r border-line transform -translate-x-full md:translate-x-0 transition-transform duration-200 flex flex-col">
+  <div class="px-5 pt-6 pb-5 border-b border-line">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-xl bg-primary flex items-center justify-center">
+        <span class="text-white font-extrabold text-lg tracking-tight">G</span>
+      </div>
+      <div>
+        <p class="font-extrabold text-ink text-lg leading-tight">GASTRA</p>
+        <p class="text-xs text-muted font-medium">Monitor Gas LPG Dapur</p>
+      </div>
+    </div>
+  </div>
+
+  <nav class="flex-1 px-3 py-4 space-y-1 text-[15px]">
+    <a href="/" class="nav-link <%= active === 'dashboard' ? 'nav-active' : '' %>">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+      <span>Dashboard</span>
+    </a>
+    <a href="/history" class="nav-link <%= active === 'history' ? 'nav-active' : '' %>">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 7v5l3 3"/></svg>
+      <span>Riwayat</span>
+    </a>
+    <a href="/settings" class="nav-link <%= active === 'settings' ? 'nav-active' : '' %>">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3h0a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5h0a1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v0a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      <span>Pengaturan</span>
+    </a>
+  </nav>
+
+  <div class="px-4 pb-4">
+    <div class="rounded-xl bg-surface border border-line p-3">
+      <p class="text-xs font-semibold text-muted uppercase tracking-wide">Status pencatat</p>
+      <p id="side-logger" class="text-sm font-bold text-ink mt-1">Memuat…</p>
+    </div>
+    <p class="text-[11px] text-muted mt-3 px-1">Untuk keamanan dapur bakery, pantau rutin setiap hari.</p>
+  </div>
+</aside>
+<div id="side-backdrop" class="fixed inset-0 bg-black/30 z-30 hidden md:hidden"></div>

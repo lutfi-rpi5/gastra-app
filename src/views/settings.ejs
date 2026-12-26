@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <%- include('partials/head', { title: 'Pengaturan' }) %>
+</head>
+<body class="bg-surface text-ink font-sans antialiased">
+  <%- include('partials/sidebar', { active: 'settings' }) %>
+  <div class="md:pl-64 min-h-screen flex flex-col">
+    <%- include('partials/topbar', { title: 'Pengaturan', user, mustChangePassword }) %>
+
+    <main class="flex-1 px-4 md:px-8 py-5 md:py-7 max-w-3xl w-full mx-auto space-y-5">
+      <section class="card">
+        <h2 class="font-bold text-base md:text-lg">Pencatat Data (Logger)</h2>
+        <p class="text-[13px] text-muted mb-4">Pengaturan ini tersimpan di server dan tetap berlaku setelah server dimatikan lalu dinyalakan lagi, juga saat Anda keluar.</p>
+        <div class="flex items-center justify-between gap-4 rounded-xl border border-line p-4">
+          <div>
+            <p class="font-bold text-[15px]">Pencatatan otomatis</p>
+            <p class="text-[13px] text-muted" id="logger-desc"><%= logger.loggerEnabled ? 'Aktif — data sensor disimpan rutin.' : 'Nonaktif — data tidak disimpan.' %></p>
+          </div>
+          <button id="logger-toggle" role="switch" aria-checked="<%= logger.loggerEnabled %>" class="switch <%= logger.loggerEnabled ? 'switch-on' : '' %>">
+            <span class="knob"></span>
+          </button>
+        </div>
+        <div class="mt-4">
+          <label class="field-label" for="logger-interval">Jeda simpan (detik, 1–60)</label>
+          <div class="flex gap-3">
+            <input id="logger-interval" type="number" min="1" max="60" step="1" value="<%= logger.logIntervalSec %>" class="field max-w-40" inputmode="numeric" />
+            <button id="logger-save" class="btn-primary">Simpan</button>
+          </div>
+          <p class="text-[13px] text-muted mt-2">Bawaan 5 detik. Jeda 1 detik tidak disarankan karena berisiko ada data yang hilang saat jaringan sibuk — tetapi tetap diperbolehkan.</p>
+          <p id="logger-warn" class="hidden mt-2 text-[13px] font-semibold text-warn">Interval 1 detik dipilih — Anda menerima risiko kemungkinan data hilang.</p>
+          <p id="logger-msg" class="text-sm font-semibold mt-2"></p>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 class="font-bold text-base md:text-lg">Ambang Status Gas</h2>
+        <p class="text-[13px] text-muted mb-4">
+          Berlaku untuk <strong>website</strong> (gauge & batas status) sekaligus dikirim ke
+          <strong>perangkat ESP32</strong> melalui MQTT agar alat memakai nilai yang sama.
+          Tersimpan permanen di server dan di memori (NVS) ESP32.
+        </p>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="field-label" for="thr-warn">WASPADA mulai (ppm)</label>
+            <input id="thr-warn" type="number" min="200" max="10000" step="10" class="field" inputmode="numeric" />
+          </div>
+          <div>
+            <label class="field-label" for="thr-danger">BAHAYA mulai (ppm)</label>
+            <input id="thr-danger" type="number" min="200" max="10000" step="10" class="field" inputmode="numeric" />
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-3 mt-4">
+          <button id="thr-save" class="btn-primary">Simpan &amp; kirim ke perangkat</button>
+          <span id="thr-device" class="text-[13px] text-muted">Memeriksa perangkat…</span>
+        </div>
+        <p id="thr-msg" class="text-sm font-semibold mt-2"></p>
+        <p class="text-[13px] text-muted mt-2">
+          Rentang valid 200–10.000 ppm dengan BAHAYA &gt; WASPADA (validasi sama di web dan firmware).
+          Bila ESP32 sedang offline, setelan tetap tersimpan di server dan dikirim otomatis saat perangkat
+          tersambung kembali.
+        </p>
+      </section>
+
+      <section class="card">
+        <h2 class="font-bold text-base md:text-lg">Akun</h2>
+        <p class="text-[13px] text-muted mb-4">Satu akun admin untuk usaha ini.</p>
+        <div class="mb-4">
+          <label class="field-label">Nama pengguna</label>
+          <input value="<%= username %>" disabled class="field bg-surface text-muted" />
+        </div>
+        <h3 class="font-bold text-[15px] mb-2">Ganti kata sandi</h3>
+        <div class="space-y-3">
+          <div>
+            <label class="field-label" for="pw-old">Kata sandi lama</label>
+            <input id="pw-old" type="password" class="field" autocomplete="current-password" />
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="field-label" for="pw-new">Kata sandi baru (min. 6)</label>
+              <input id="pw-new" type="password" class="field" autocomplete="new-password" />
+            </div>
+            <div>
+              <label class="field-label" for="pw-confirm">Ulangi kata sandi baru</label>
+              <input id="pw-confirm" type="password" class="field" autocomplete="new-password" />
+            </div>
+          </div>
+          <button id="pw-save" class="btn-primary">Ganti kata sandi</button>
+          <p id="pw-msg" class="text-sm font-semibold"></p>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 class="font-bold text-base md:text-lg">Perangkat & MQTT</h2>
+        <p class="text-[13px] text-muted">Samakan pengaturan ini di firmware ESP32 Anda.</p>
+        <div class="mt-3 rounded-xl bg-surface border border-line p-4 text-[13px] font-mono break-all" id="mqtt-info">Memuat…</div>
+      </section>
+    </main>
+  </div>
+
+  <audio id="alarm-audio" src="/sound/notification.wav" preload="auto"></audio>
+  <div id="toast" class="toast hidden"></div>
+  <script src="/js/app.js"></script>
+  <script src="/js/notify.js"></script>
+  <script src="/js/settings.js"></script>
+</body>
+</html>

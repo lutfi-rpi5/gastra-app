@@ -1,0 +1,90 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                  Int      @id @default(autoincrement())
+  username            String   @unique @db.VarChar(64)
+  passwordHash        String   @db.VarChar(255)
+  mustChangePassword  Boolean  @default(true)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  @@map("users")
+}
+
+model AppSetting {
+  id              Int      @id @default(1)
+  loggerEnabled   Boolean  @default(true)
+  logIntervalSec  Int      @default(5)
+  // Ambang status gas (ppm): satu sumber untuk website DAN diteruskan ke
+  // firmware ESP32 via MQTT topik config (retained). Default = config.h firmware.
+  warnPpm         Float    @default(1000)
+  dangerPpm       Float    @default(2000)
+  updatedAt       DateTime @updatedAt
+
+  @@map("app_settings")
+}
+
+model SensorReading {
+  id         BigInt   @id @default(autoincrement())
+  ppm        Float
+  status     String   @db.VarChar(10)
+  recordedAt DateTime @default(now())
+
+  @@index([recordedAt])
+  @@index([status, recordedAt])
+  @@map("sensor_readings")
+}
+
+// Log lingkungan & timbangan dari topik env: suhu/kelembapan lemari (DHT11),
+// berat, dan estimasi sisa gas (persen + kg). Dicatat oleh logger.service
+// berkala agar tren suhu dan estimasi isi tabung bisa dilihat historis.
+model EnvironmentReading {
+  id           BigInt   @id @default(autoincrement())
+  temperatureC Float?
+  humidity     Float?
+  weightKg     Float?
+  gasPct       Float?
+  gasKg        Float?
+  stable       Boolean?
+  recordedAt   DateTime @default(now())
+
+  @@index([recordedAt])
+  @@map("environment_readings")
+}
+
+// Pemakaian data LTE per hari WIB. Firmware mengirim counter harian absolut
+// lewat topik status; web menyimpannya terpisah dari logger. Nilai ini adalah
+// estimasi byte TCP (bukan tagihan operator) dan tidak dipakai untuk menghitung
+// sisa kuota.
+model LteUsageDaily {
+  id        BigInt   @id @default(autoincrement())
+  deviceId  String   @db.VarChar(64)
+  day       String   @db.VarChar(10)
+  bytes     BigInt   @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@unique([deviceId, day])
+  @@index([day])
+  @@map("lte_usage_daily")
+}
+
+// Riwayat perpindahan jalur Wi-Fi/LTE/OFFLINE. Ditulis oleh mqtt.service
+// tanpa bergantung pada loggerEnabled.
+model NetworkEvent {
+  id        BigInt   @id @default(autoincrement())
+  deviceId  String   @db.VarChar(64)
+  net       String   @db.VarChar(8)
+  reason    String?  @db.VarChar(64)
+  changedAt DateTime @default(now())
+
+  @@index([deviceId, changedAt])
+  @@index([changedAt])
+  @@map("network_events")
+}
