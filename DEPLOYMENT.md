@@ -318,8 +318,9 @@ Buat `/home/deploy/backup-gastra.sh`:
 ```bash
 #!/usr/bin/env bash
 set -euo pipefail
+cd /home/deploy
 mkdir -p /home/deploy/backups
-mysqldump --defaults-extra-file=/home/deploy/.my.cnf --single-transaction --routines --triggers gastra | gzip > /home/deploy/backups/gastra-$(date +%F-%H%M).sql.gz
+mysqldump --defaults-extra-file=/home/deploy/.my.cnf --no-tablespaces --single-transaction --routines --triggers gastra | gzip > /home/deploy/backups/gastra-$(date +%F-%H%M).sql.gz
 find /home/deploy/backups -type f -name 'gastra-*.sql.gz' -mtime +14 -delete
 ```
 
@@ -554,7 +555,19 @@ git restore .
 git pull --ff-only origin main
 ```
 
-### 9.12 Rollback cepat ke commit sebelumnya
+### 9.12 Backup gagal: `Access denied; you need (at least one of) the PROCESS privilege(s)`
+
+**Penyebab:** `mysqldump` MySQL 8 mencoba membaca tablespace, sedangkan user aplikasi tidak punya privilege `PROCESS`.
+
+**Solusi:** tambahkan `--no-tablespaces` setelah `--defaults-extra-file` (opsi `--defaults-extra-file` wajib menjadi argumen pertama):
+
+```bash
+mysqldump --defaults-extra-file=/home/deploy/.my.cnf --no-tablespaces --single-transaction --routines --triggers gastra | gzip > /home/deploy/backups/gastra-$(date +%F-%H%M).sql.gz
+```
+
+Pastikan juga script diawali `cd /home/deploy` agar cron/deploy tidak gagal mengakses working directory `/root`.
+
+### 9.13 Rollback cepat ke commit sebelumnya
 
 ```bash
 cd /home/deploy/gastra
