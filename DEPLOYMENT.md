@@ -374,6 +374,26 @@ Catatan penting:
 - Jangan menjalankan aplikasi web yang sama di laptop development bersamaan dengan production jika memakai broker MQTT dan topik yang sama, karena keduanya akan publish config retained dan saling menimpa.
 - Setelah update, cek `journalctl -u gastra -n 50 --no-pager` dan buka `https://gastra.website`.
 
+## 8A. Testing Development Tanpa Mengganggu Production
+
+ESP32 tetap memakai topik production dan tidak perlu di-upload ulang. Web dev tetap membaca data sensor production, tetapi publish config/ambang diarahkan ke topik dev agar tidak menimpa config retained perangkat asli.
+
+Di `.env` laptop development:
+
+```env
+MQTT_TOPIC_DATA="lutfiianendiPertamina/gastra/lpg/data"
+MQTT_TOPIC_STATUS="lutfiianendiPertamina/gastra/lpg/status"
+MQTT_TOPIC_ENV="lutfiianendiPertamina/gastra/lpg/env"
+MQTT_TOPIC_CONFIG="lutfiianendiPertamina/gastra/lpg/dev/config"
+MQTT_TOPIC_CONFIG_ACK="lutfiianendiPertamina/gastra/lpg/dev/config/ack"
+```
+
+Hasil:
+- Dev menerima data sensor/status/env asli dari perangkat.
+- Perubahan ambang dari dev hanya dikirim ke topik dev, tidak mengubah perangkat production.
+- Production tetap memakai topik `.../gastra/lpg/config` dan `.../config/ack`.
+- Jangan menjalankan app dev bersamaan dengan production jika `.env` dev masih memakai topik config production.
+
 ## 9. Troubleshooting
 
 ### 9.1 Website tidak bisa dibuka / DNS masih ke halaman parking
