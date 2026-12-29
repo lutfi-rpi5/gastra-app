@@ -22,7 +22,7 @@ let cached = {
   dangerPpm: 2000,
   pushAlertsEnabled: true,
   pushRepeatEnabled: true,
-  pushRepeatIntervalMin: 5,
+  pushRepeatIntervalSec: 300,
 };
 let lastIntervalSec = null;
 
@@ -63,7 +63,7 @@ async function loadSetting() {
     }
     const warnPpm = Number(row.warnPpm);
     const dangerPpm = Number(row.dangerPpm);
-    const repeatMin = parseInt(row.pushRepeatIntervalMin, 10);
+    const repeatSec = parseInt(row.pushRepeatIntervalSec, 10);
     cached = {
       loggerEnabled: !!row.loggerEnabled,
       logIntervalSec: row.logIntervalSec,
@@ -71,7 +71,7 @@ async function loadSetting() {
       dangerPpm: Number.isFinite(dangerPpm) && dangerPpm > 0 ? dangerPpm : 2000,
       pushAlertsEnabled: row.pushAlertsEnabled !== false,
       pushRepeatEnabled: row.pushRepeatEnabled !== false,
-      pushRepeatIntervalMin: Number.isFinite(repeatMin) ? Math.min(1440, Math.max(1, repeatMin)) : 5,
+      pushRepeatIntervalSec: Number.isFinite(repeatSec) ? Math.min(86400, Math.max(1, repeatSec)) : 300,
     };
   } catch (e) {
     const short = String(e.message || e).split('\n').slice(-1)[0];

@@ -413,7 +413,7 @@ Notifikasi status gas memakai Web Push (VAPID) sehingga notifikasi tetap masuk m
 - Pengaturan di halaman **Pengaturan → Notifikasi Web Push**:
   - aktif/nonaktif notifikasi status gas;
   - mode **sekali saja** atau **berulang** saat WASPADA/BAHAYA;
-  - interval pengulangan 1–1440 menit;
+  - interval pengulangan 1–86400 detik;
   - tombol **Aktifkan di Browser Ini**, **Test Notifikasi**, dan **Nonaktifkan di Browser Ini**.
 - Saat status kembali AMAN dari WASPADA atau BAHAYA, server mengirim notifikasi pemulihan.
 - Production wajib HTTPS (sudah disiapkan Nginx + Let's Encrypt) dan `.env` harus berisi `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`.

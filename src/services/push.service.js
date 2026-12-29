@@ -121,7 +121,7 @@ async function sendTest() {
 
 function parseInterval(value) {
   const n = parseInt(value, 10);
-  return Number.isFinite(n) ? Math.min(1440, Math.max(1, n)) : 5;
+  return Number.isFinite(n) ? Math.min(86400, Math.max(1, n)) : 300;
 }
 
 /* Dipanggil setiap ada pembacaan gas masuk. Status disimpan sinkron agar
@@ -169,7 +169,7 @@ async function observeReading(status, ppm) {
   }
 
   const changed = prev !== current || lastNotifiedStatus !== current;
-  const intervalMs = parseInterval(setting.pushRepeatIntervalMin) * 60 * 1000;
+  const intervalMs = parseInterval(setting.pushRepeatIntervalSec) * 1000;
   const dueRepeat =
     lastNotifiedStatus === current &&
     setting.pushRepeatEnabled &&

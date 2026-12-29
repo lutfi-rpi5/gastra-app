@@ -29,7 +29,7 @@ model AppSetting {
   // Notifikasi Web Push status gas
   pushAlertsEnabled     Boolean @default(true)
   pushRepeatEnabled     Boolean @default(true)
-  pushRepeatIntervalMin Int     @default(5)
+  pushRepeatIntervalSec Int     @default(300)
   updatedAt       DateTime @updatedAt
 
   @@map("app_settings")

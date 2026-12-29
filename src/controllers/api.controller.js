@@ -305,7 +305,7 @@ async function getNotificationSettings(_req, res) {
     data: {
       alertsEnabled: s.pushAlertsEnabled,
       repeatEnabled: s.pushRepeatEnabled,
-      repeatIntervalMin: s.pushRepeatIntervalMin,
+      repeatIntervalSec: s.pushRepeatIntervalSec,
     },
   });
 }
@@ -314,9 +314,9 @@ async function putNotificationSettings(req, res) {
   const body = req.body || {};
   const alertsEnabled = !!body.alertsEnabled;
   const repeatEnabled = !!body.repeatEnabled;
-  const repeatIntervalMin = parseInt(body.repeatIntervalMin, 10);
-  if (!Number.isFinite(repeatIntervalMin) || repeatIntervalMin < 1 || repeatIntervalMin > 1440) {
-    return res.status(400).json({ ok: false, message: 'Interval notifikasi harus 1–1440 menit.' });
+  const repeatIntervalSec = parseInt(body.repeatIntervalSec, 10);
+  if (!Number.isFinite(repeatIntervalSec) || repeatIntervalSec < 1 || repeatIntervalSec > 86400) {
+    return res.status(400).json({ ok: false, message: 'Interval notifikasi harus 1–86400 detik.' });
   }
   try {
     const prisma = getPrisma();
@@ -325,13 +325,13 @@ async function putNotificationSettings(req, res) {
       update: {
         pushAlertsEnabled: alertsEnabled,
         pushRepeatEnabled: repeatEnabled,
-        pushRepeatIntervalMin: repeatIntervalMin,
+        pushRepeatIntervalSec: repeatIntervalSec,
       },
       create: {
         id: 1,
         pushAlertsEnabled: alertsEnabled,
         pushRepeatEnabled: repeatEnabled,
-        pushRepeatIntervalMin: repeatIntervalMin,
+        pushRepeatIntervalSec: repeatIntervalSec,
       },
     });
     await loggerService.loadSetting();
@@ -341,7 +341,7 @@ async function putNotificationSettings(req, res) {
       data: {
         alertsEnabled: row.pushAlertsEnabled,
         repeatEnabled: row.pushRepeatEnabled,
-        repeatIntervalMin: row.pushRepeatIntervalMin,
+        repeatIntervalSec: row.pushRepeatIntervalSec,
       },
     });
   } catch (e) {

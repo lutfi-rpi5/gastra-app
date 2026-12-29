@@ -204,7 +204,7 @@
       const repeat = d.repeatEnabled !== false;
       if ($('push-mode-repeat')) $('push-mode-repeat').checked = repeat;
       if ($('push-mode-once')) $('push-mode-once').checked = !repeat;
-      if ($('push-interval')) $('push-interval').value = d.repeatIntervalMin || 5;
+      if ($('push-interval')) $('push-interval').value = d.repeatIntervalSec || 300;
       syncIntervalField();
     } catch (e) {
       setMsg('push-settings-msg', 'Gagal memuat pengaturan notifikasi: ' + e.message, '#DC2626');
@@ -215,9 +215,9 @@
     const btn = $('push-settings-save');
     const alertsEnabled = !!( $('push-alerts-enabled') && $('push-alerts-enabled').checked );
     const repeatEnabled = !!( $('push-mode-repeat') && $('push-mode-repeat').checked );
-    const repeatIntervalMin = parseInt($('push-interval') ? $('push-interval').value : '5', 10);
-    if (!Number.isFinite(repeatIntervalMin) || repeatIntervalMin < 1 || repeatIntervalMin > 1440) {
-      setMsg('push-settings-msg', 'Interval harus angka 1–1440 menit.', '#DC2626');
+    const repeatIntervalSec = parseInt($('push-interval') ? $('push-interval').value : '300', 10);
+    if (!Number.isFinite(repeatIntervalSec) || repeatIntervalSec < 1 || repeatIntervalSec > 86400) {
+      setMsg('push-settings-msg', 'Interval harus angka 1–86400 detik.', '#DC2626');
       return;
     }
     if (btn) btn.disabled = true;
@@ -225,7 +225,7 @@
       const j = await fetchJson('/api/settings/notifications', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ alertsEnabled, repeatEnabled, repeatIntervalMin }),
+        body: JSON.stringify({ alertsEnabled, repeatEnabled, repeatIntervalSec }),
       });
       setMsg('push-settings-msg', j.message || 'Pengaturan disimpan.', '#059669');
       if (window.GastraToast) window.GastraToast(j.message || 'Pengaturan notifikasi disimpan.');
