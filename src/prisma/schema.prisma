@@ -26,9 +26,27 @@ model AppSetting {
   // firmware ESP32 via MQTT topik config (retained). Default = config.h firmware.
   warnPpm         Float    @default(1000)
   dangerPpm       Float    @default(2000)
+  // Notifikasi Web Push status gas
+  pushAlertsEnabled     Boolean @default(true)
+  pushRepeatEnabled     Boolean @default(true)
+  pushRepeatIntervalMin Int     @default(5)
   updatedAt       DateTime @updatedAt
 
   @@map("app_settings")
+}
+
+// Langganan Web Push browser (satu baris per endpoint browser/client).
+model PushSubscription {
+  id           BigInt   @id @default(autoincrement())
+  endpointHash String   @unique @db.VarChar(64)
+  endpoint     String   @db.Text
+  p256dh       String   @db.VarChar(255)
+  auth         String   @db.VarChar(255)
+  userAgent    String?  @db.VarChar(255)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@map("push_subscriptions")
 }
 
 model SensorReading {

@@ -1,88 +1,127 @@
-/* history.js — preset hari/minggu/bulan/tahun + range custom + tabel + CSV.
- * Chart hanya memakai data dari API. Tidak ada titik live yang ditempel ke
- * ujung chart karena titik live memakai `lastSeen` (berubah saat heartbeat/
- * env) dan dulu memotong array ke 600 titik sehingga sumbu waktu kacau.
- * Penyegaran berkala menyinkronkan ulang chart, statistik, dan tabel.
+/* history.js — halaman Riwayat:
+ *  - Kartu Tren Historis (TrendPanel, filter sendiri)
+ *  - Datalog gabungan dengan rentang waktu sendiri (independen dari chart),
+ *    rentang kustom sampai jam & menit, pencarian, pagination, dan CSV.
  */
 (function () {
-  let chart = null;
+  const PER_PAGE = 20;
+  const RANGES = {
+    '1H': { ms: 3600 * 1000, label: '1 jam' },
+    '6H': { ms: 6 * 3600 * 1000, label: '6 jam' },
+    '24H': { ms: 24 * 3600 * 1000, label: '24 jam' },
+    '7D': { ms: 7 * 24 * 3600 * 1000, label: '7 hari' },
+    '30D': { ms: 30 * 24 * 3600 * 1000, label: '30 hari' },
+  };
+  const MONTHS_ID = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+
+  let logRange = '24H';
+  let customFrom = null;
+  let customTo = null;
+  let currentFrom = null;
+  let currentTo = null;
+  let currentLabel = '24 jam';
   let page = 1;
-  let envPage = 1;
-  const perPage = 20;
-  let current = { from: null, to: null, status: '' };
-  // Mengikuti waktu "sekarang": preset (Hari ini dst.) dan rentang custom yang
-  // ujungnya mendekati sekarang akan ikut bergerak saat penyegaran berkala.
-  let liveFollow = true;
-  let loadSeq = 0;
-  let loadAbort = null;
+  let searchTimer = null;
+  let tableSeq = 0;
+  let tableAbort = null;
 
   function pad2(v) {
     return String(v).padStart(2, '0');
   }
 
-  // Tanggal lokal untuk <input type="date"> (bukan slice ISO UTC yang bisa
-  // mundur sehari di WIB saat tengah malam).
-  function toISODate(d) {
-    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+  function fmtDateTime(iso) {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '—';
+    return `${pad2(d.getDate())} ${MONTHS_ID[d.getMonth()]} ${d.getFullYear()} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
   }
 
-  function presetRange(name) {
-    const now = new Date();
-    const to = now;
-    let from = new Date(now);
-    if (name === 'today') from.setHours(0, 0, 0, 0);
-    else if (name === 'week') { from.setDate(from.getDate() - 7); }
-    else if (name === 'month') { from.setMonth(from.getMonth() - 1); }
-    else if (name === 'year') { from.setFullYear(from.getFullYear() - 1); }
-    return { from, to };
+  function fmtRangeDate(ms) {
+    const d = new Date(ms);
+    return `${pad2(d.getDate())} ${MONTHS_ID[d.getMonth()]} ${d.getFullYear()} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
   }
 
-  function initChart() {
-    const ctx = document.getElementById('hist-chart');
-    if (!ctx || typeof Chart === 'undefined') return;
-    chart = new Chart(ctx, {
-      type: 'line',
-      data: {
-        datasets: [{
-          label: 'ppm',
-          data: [],
-          borderColor: '#0F766E',
-          backgroundColor: 'rgba(15,118,110,.08)',
-          fill: true,
-          tension: 0.2,
-          cubicInterpolationMode: 'monotone',
-          pointRadius: 0,
-          pointHoverRadius: 4,
-          borderWidth: 2,
-          spanGaps: false,
-        }],
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        animation: false,
-        interaction: { mode: 'nearest', axis: 'x', intersect: false },
-        plugins: { legend: { display: false } },
-        scales: {
-          x: {
-            type: 'time',
-            time: { tooltipFormat: 'dd MMM yyyy HH:mm:ss' },
-            ticks: { maxTicksLimit: 8, font: { size: 11 }, maxRotation: 0, autoSkip: true },
-            grid: { display: false },
-          },
-          y: { beginAtZero: true, ticks: { font: { size: 11 } }, grid: { color: '#EDF2F7' } },
-        },
-      },
+  function toLocalInput(date) {
+    return (
+      date.getFullYear() +
+      '-' +
+      pad2(date.getMonth() + 1) +
+      '-' +
+      pad2(date.getDate()) +
+      'T' +
+      pad2(date.getHours()) +
+      ':' +
+      pad2(date.getMinutes())
+    );
+  }
+
+  function badge(status) {
+    if (!status) return '<span class="text-muted">—</span>';
+    const cls = status === 'BAHAYA' ? 'status-bahaya' : status === 'WASPADA' ? 'status-waspada' : 'status-aman';
+    return `<span class="status-badge ${cls}">${status}</span>`;
+  }
+
+  function fmtCell(v, digits) {
+    if (v === null || v === undefined) return '—';
+    const n = Number(v);
+    if (!Number.isFinite(n)) return '—';
+    return n.toLocaleString('id-ID', {
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
     });
   }
 
-  function fmtDT(iso) {
-    return new Date(iso).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
+  function computeWindow() {
+    if (logRange === 'custom') {
+      if (!customFrom || !customTo) return null;
+      return {
+        from: customFrom,
+        to: customTo,
+        label: `${fmtRangeDate(customFrom.getTime())} – ${fmtRangeDate(customTo.getTime())}`,
+      };
+    }
+    const def = RANGES[logRange] || RANGES['24H'];
+    const to = new Date();
+    const from = new Date(to.getTime() - def.ms);
+    return { from, to, label: def.label };
   }
 
-  function badge(s) {
-    const cls = s === 'BAHAYA' ? 'status-bahaya' : s === 'WASPADA' ? 'status-waspada' : 'status-aman';
-    return `<span class="status-badge ${cls}">${s}</span>`;
+  function updateRangeLabel() {
+    const label = document.getElementById('log-range');
+    if (label) label.textContent = `Rentang: ${currentLabel}`;
+  }
+
+  function applyWindow(preservePage) {
+    const win = computeWindow();
+    if (!win) return false;
+    currentFrom = win.from;
+    currentTo = win.to;
+    currentLabel = win.label;
+    updateRangeLabel();
+    if (!preservePage) page = 1;
+    return true;
+  }
+
+  function searchValue() {
+    const el = document.getElementById('log-search');
+    const v = el ? el.value.trim() : '';
+    const resetEl = document.getElementById('log-reset');
+    if (resetEl) resetEl.classList.toggle('hidden', !v);
+    return v;
+  }
+
+  function buildQuery(extra) {
+    const q = new URLSearchParams({
+      from: currentFrom.toISOString(),
+      to: currentTo.toISOString(),
+      page: String(page),
+      perPage: String(PER_PAGE),
+    });
+    const search = searchValue();
+    if (search) q.set('search', search);
+    if (extra) {
+      Object.keys(extra).forEach((k) => q.set(k, String(extra[k])));
+    }
+    return q;
   }
 
   async function fetchJson(url, signal) {
@@ -93,215 +132,224 @@
     return j.data;
   }
 
-  async function loadAll() {
-    if (!current.from || !current.to) return;
-    if (liveFollow) current.to = new Date();
-    const from = current.from;
-    const to = current.to;
-    const seq = ++loadSeq;
-    if (loadAbort) loadAbort.abort();
-    loadAbort = new AbortController();
-
-    const q = new URLSearchParams({ from: from.toISOString(), to: to.toISOString(), bucket: 'auto' });
+  async function loadTable() {
+    const body = document.getElementById('tbl-body');
+    if (!body || !currentFrom || !currentTo) return;
+    body.innerHTML = '<tr><td colspan="8" class="text-center text-muted">Memuat…</td></tr>';
+    const seq = ++tableSeq;
+    if (tableAbort) tableAbort.abort();
+    tableAbort = new AbortController();
     try {
-      const [hist, stats] = await Promise.all([
-        fetchJson('/api/history?' + q.toString(), loadAbort.signal),
-        fetchJson('/api/stats?' + q.toString(), loadAbort.signal),
-      ]);
-      if (seq !== loadSeq) return;
-      if (chart) {
-        chart.options.scales.x.min = from.getTime();
-        chart.options.scales.x.max = to.getTime();
-        chart.data.datasets[0].data = (hist.points || []).map((p) => ({
-          x: new Date(p.t).getTime(),
-          y: p.ppm === null || p.ppm === undefined ? null : Number(p.ppm),
-        }));
-        chart.update('none');
+      const data = await fetchJson('/api/datalog?' + buildQuery().toString(), tableAbort.signal);
+      if (seq !== tableSeq) return;
+      if (data.totalPages < page && data.totalPages >= 1) {
+        page = data.totalPages;
+        loadTable();
+        return;
       }
-      const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
-      set('st-max', stats.max === null || stats.max === undefined ? '—' : Number(stats.max).toFixed(1) + ' ppm');
-      set('st-avg', stats.avg === null || stats.avg === undefined ? '—' : Number(stats.avg).toFixed(1) + ' ppm');
-      set('st-count', String(stats.sampled || 0));
-      set('st-bahaya', String((stats.counts && stats.counts.BAHAYA) || 0) + 'x');
+      body.innerHTML = data.rows.length
+        ? data.rows
+            .map(
+              (x) => `<tr>
+                <td class="whitespace-nowrap">${fmtDateTime(x.recordedAt)}</td>
+                <td class="font-bold">${fmtCell(x.ppm, 1)}</td>
+                <td>${badge(x.status)}</td>
+                <td>${fmtCell(x.temperatureC, 1)}</td>
+                <td>${fmtCell(x.humidity, 1)}</td>
+                <td>${fmtCell(x.weightKg, 2)}</td>
+                <td class="font-bold">${fmtCell(x.gasPct, 1)}</td>
+                <td>${fmtCell(x.gasKg, 2)}</td>
+              </tr>`
+            )
+            .join('')
+        : '<tr><td colspan="8" class="text-center text-muted" style="padding:26px">Tidak ada rekaman yang sesuai filter.</td></tr>';
+      const info = document.getElementById('pg-info');
+      if (info) {
+        const start = data.total ? (data.page - 1) * data.perPage + 1 : 0;
+        const end = data.total ? Math.min(data.total, start + data.rows.length - 1) : 0;
+        info.textContent = data.total
+          ? `Menampilkan ${start.toLocaleString('id-ID')}–${end.toLocaleString('id-ID')} dari ${data.total.toLocaleString('id-ID')} baris`
+          : '0 baris';
+      }
+      const now = document.getElementById('pg-now');
+      if (now) now.textContent = `${data.page} / ${data.totalPages}`;
+      const prev = document.getElementById('pg-prev');
+      const next = document.getElementById('pg-next');
+      if (prev) prev.disabled = data.page <= 1;
+      if (next) next.disabled = data.page >= data.totalPages;
     } catch (e) {
       if (e && e.name === 'AbortError') return;
-      console.error('[gastra] riwayat gagal dimuat:', e);
-    }
-
-    if (seq === loadSeq) {
-      loadTable(from, to);
-      loadEnvTable(from, to);
-    }
-  }
-
-  let tableSeq = 0;
-  let envTableSeq = 0;
-
-  function fmtCell(v, digits) {
-    if (v === null || v === undefined) return '—';
-    const n = Number(v);
-    return Number.isFinite(n) ? n.toFixed(digits) : '—';
-  }
-
-  async function loadEnvTable(fromArg, toArg) {
-    const body = document.getElementById('env-tbl-body');
-    if (!body) return;
-    body.innerHTML = '<tr><td colspan="6" class="text-center text-muted">Memuat…</td></tr>';
-    const from = fromArg || current.from;
-    const to = toArg || current.to;
-    const seq = ++envTableSeq;
-    const q = new URLSearchParams({
-      from: from.toISOString(), to: to.toISOString(),
-      page: String(envPage), perPage: String(perPage),
-    });
-    try {
-      const data = await fetchJson('/api/env-history/table?' + q.toString());
-      if (seq !== envTableSeq) return;
-      body.innerHTML = data.rows.length
-        ? data.rows.map((x) => `<tr>
-            <td>${fmtDT(x.recordedAt)}</td>
-            <td class="font-bold">${fmtCell(x.temperatureC, 1)}</td>
-            <td>${fmtCell(x.humidity, 1)}</td>
-            <td>${fmtCell(x.weightKg, 2)}</td>
-            <td class="font-bold">${fmtCell(x.gasPct, 1)}</td>
-            <td>${fmtCell(x.gasKg, 2)}</td>
-          </tr>`).join('')
-        : '<tr><td colspan="6" class="text-center text-muted">Belum ada log suhu/estimasi gas pada rentang ini.</td></tr>';
-      const info = document.getElementById('env-pg-info');
-      if (info) info.textContent = `Halaman ${data.page} dari ${data.totalPages} · ${data.total} data`;
-    } catch (e) {
-      if (seq !== envTableSeq) return;
-      body.innerHTML = '<tr><td colspan="6" class="text-center text-muted">Gagal memuat.</td></tr>';
-    }
-  }
-
-  async function downloadEnvCsv() {
-    const q = new URLSearchParams({
-      from: current.from.toISOString(), to: current.to.toISOString(), page: '1', perPage: '100',
-    });
-    let rows = [];
-    for (let p = 1; p <= 10; p++) {
-      q.set('page', String(p));
-      try {
-        const data = await fetchJson('/api/env-history/table?' + q.toString());
-        if (!data.rows.length) break;
-        rows = rows.concat(data.rows);
-        if (p >= data.totalPages) break;
-      } catch (_e) {
-        break;
-      }
-    }
-    const cell = (v) => (v === null || v === undefined ? '' : v);
-    const csv = 'waktu,suhu_c,kelembapan_pct,berat_kg,estimasi_gas_pct,gas_kg\n' +
-      rows.map((x) => [x.recordedAt, cell(x.temperatureC), cell(x.humidity), cell(x.weightKg), cell(x.gasPct), cell(x.gasKg)].join(',')).join('\n');
-    const blob = new Blob([csv], { type: 'text/csv' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'gastra-log-lingkungan.csv';
-    a.click();
-  }
-
-  async function loadTable(fromArg, toArg) {
-    const body = document.getElementById('tbl-body');
-    if (body) body.innerHTML = '<tr><td colspan="3" class="text-center text-muted">Memuat…</td></tr>';
-    const from = fromArg || current.from;
-    const to = toArg || current.to;
-    const seq = ++tableSeq;
-    const q = new URLSearchParams({
-      from: from.toISOString(), to: to.toISOString(),
-      page: String(page), perPage: String(perPage),
-    });
-    if (current.status) q.set('status', current.status);
-    try {
-      const data = await fetchJson('/api/history/table?' + q.toString());
+      console.error('[gastra] datalog gagal dimuat:', e);
       if (seq !== tableSeq) return;
-      if (body) {
-        body.innerHTML = data.rows.length
-          ? data.rows.map((x) => `<tr><td>${fmtDT(x.recordedAt)}</td><td class="font-bold">${x.ppm.toFixed(1)}</td><td>${badge(x.status)}</td></tr>`).join('')
-          : '<tr><td colspan="3" class="text-center text-muted">Tidak ada data pada rentang ini.</td></tr>';
-      }
-      const info = document.getElementById('pg-info');
-      if (info) info.textContent = `Halaman ${data.page} dari ${data.totalPages} · ${data.total} data`;
-    } catch (e) {
-      if (seq !== tableSeq) return;
-      if (body) body.innerHTML = '<tr><td colspan="3" class="text-center text-muted">Gagal memuat.</td></tr>';
+      body.innerHTML = '<tr><td colspan="8" class="text-center text-muted" style="padding:26px">Gagal memuat datalog.</td></tr>';
     }
   }
 
   async function downloadCsv() {
-    const q = new URLSearchParams({ from: current.from.toISOString(), to: current.to.toISOString(), page: '1', perPage: '100' });
-    if (current.status) q.set('status', current.status);
-    // Unduh bertahap max 10 halaman (1000 baris) agar ringan di HP.
-    let rows = [];
-    for (let p = 1; p <= 10; p++) {
-      q.set('page', String(p));
-      try {
-        const data = await fetchJson('/api/history/table?' + q.toString());
+    if (!currentFrom || !currentTo) return;
+    const btn = document.getElementById('btn-csv');
+    if (btn) btn.disabled = true;
+    const rows = [];
+    const maxRows = 5000;
+    try {
+      for (let p = 1; p <= Math.ceil(maxRows / 100); p += 1) {
+        const data = await fetchJson('/api/datalog?' + buildQuery({ page: p, perPage: 100 }).toString());
         if (!data.rows.length) break;
-        rows = rows.concat(data.rows);
+        rows.push(...data.rows);
         if (p >= data.totalPages) break;
-      } catch (_e) {
-        break;
       }
+      if (!rows.length) {
+        if (window.GastraToast) window.GastraToast('Tidak ada data untuk diunduh.');
+        return;
+      }
+      const cell = (v, digits) => (v === null || v === undefined ? '' : digits === null ? String(v) : Number(v).toFixed(digits));
+      const head = 'waktu,kadar_gas_ppm,status,suhu_lemari_c,kelembapan_pct,berat_kg,sisa_gas_pct,gas_kg';
+      const lines = rows.map((x) =>
+        [
+          x.recordedAt,
+          cell(x.ppm, 1),
+          cell(x.status, null),
+          cell(x.temperatureC, 1),
+          cell(x.humidity, 1),
+          cell(x.weightKg, 2),
+          cell(x.gasPct, 1),
+          cell(x.gasKg, 2),
+        ].join(',')
+      );
+      const blob = new Blob([head + '\n' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `gastra-datalog-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      if (window.GastraToast) window.GastraToast(`Berhasil mengunduh ${rows.length.toLocaleString('id-ID')} baris CSV.`);
+    } catch (e) {
+      console.error('[gastra] unduh CSV gagal:', e);
+      if (window.GastraToast) window.GastraToast('Gagal mengunduh CSV.');
+    } finally {
+      if (btn) btn.disabled = false;
     }
-    const csv = 'waktu,ppm,status\n' + rows.map((x) => `${x.recordedAt},${x.ppm},${x.status}`).join('\n');
-    const blob = new Blob([csv], { type: 'text/csv' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'gastra-riwayat.csv';
-    a.click();
+  }
+
+  function setActiveRange(range) {
+    document.querySelectorAll('#log-range-seg button').forEach((b) => {
+      b.classList.toggle('active', b.dataset.range === range);
+    });
   }
 
   document.addEventListener('DOMContentLoaded', () => {
-    try { initChart(); } catch (e) { console.error('[gastra] grafik riwayat gagal dibuat:', e); }
-    const r = presetRange('today');
-    current = { ...r, status: '' };
-    document.getElementById('f-from').value = toISODate(r.from);
-    document.getElementById('f-to').value = toISODate(r.to);
+    const searchEl = document.getElementById('log-search');
+    const resetEl = document.getElementById('log-reset');
+    const prevBtn = document.getElementById('pg-prev');
+    const nextBtn = document.getElementById('pg-next');
+    const csvBtn = document.getElementById('btn-csv');
+    const rangeSeg = document.getElementById('log-range-seg');
+    const customBox = document.getElementById('log-custom-range');
+    const cFrom = document.getElementById('log-c-from');
+    const cTo = document.getElementById('log-c-to');
+    const cApply = document.getElementById('log-c-apply');
 
-    document.querySelectorAll('#preset-btns .chip').forEach((b) => {
-      b.addEventListener('click', () => {
-        document.querySelectorAll('#preset-btns .chip').forEach((x) => x.classList.remove('chip-active'));
-        b.classList.add('chip-active');
-        const rr = presetRange(b.dataset.preset);
-        current.from = rr.from;
-        current.to = rr.to;
-        liveFollow = true;
-        document.getElementById('f-from').value = toISODate(rr.from);
-        document.getElementById('f-to').value = toISODate(rr.to);
-        page = 1;
-        envPage = 1;
-        loadAll();
+    if (searchEl) {
+      searchEl.addEventListener('input', () => {
+        searchValue();
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => {
+          page = 1;
+          loadTable();
+        }, 300);
       });
-    });
+    }
+    if (resetEl) {
+      resetEl.addEventListener('click', () => {
+        if (searchEl) searchEl.value = '';
+        searchValue();
+        page = 1;
+        loadTable();
+      });
+    }
+    if (prevBtn) {
+      prevBtn.addEventListener('click', () => {
+        if (page > 1) {
+          page -= 1;
+          loadTable();
+        }
+      });
+    }
+    if (nextBtn) {
+      nextBtn.addEventListener('click', () => {
+        page += 1;
+        loadTable();
+      });
+    }
+    if (csvBtn) csvBtn.addEventListener('click', downloadCsv);
 
-    document.getElementById('btn-apply').addEventListener('click', () => {
-      const f = document.getElementById('f-from').value;
-      const t = document.getElementById('f-to').value;
-      if (f) current.from = new Date(f + 'T00:00:00');
-      if (t) current.to = new Date(t + 'T23:59:59');
-      current.status = document.getElementById('f-status').value || '';
-      // Ikuti live hanya jika ujung rentang menyentuh waktu sekarang
-      // (mis. pengguna memilih tanggal sampai hari ini).
-      liveFollow = current.to.getTime() >= Date.now() - 5 * 60 * 1000;
-      document.querySelectorAll('#preset-btns .chip').forEach((x) => x.classList.remove('chip-active'));
-      page = 1;
-      envPage = 1;
-      loadAll();
-    });
+    if (rangeSeg) {
+      rangeSeg.addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-range]');
+        if (!b) return;
+        logRange = b.dataset.range;
+        setActiveRange(logRange);
+        if (logRange === 'custom') {
+          if (customBox) customBox.classList.add('show');
+          if (cFrom && !cFrom.value) cFrom.value = toLocalInput(new Date(Date.now() - 24 * 3600 * 1000));
+          if (cTo && !cTo.value) cTo.value = toLocalInput(new Date());
+          const a = cFrom ? Date.parse(cFrom.value) : NaN;
+          const b = cTo ? Date.parse(cTo.value) : NaN;
+          if (Number.isFinite(a) && Number.isFinite(b) && a < b) {
+            customFrom = new Date(a);
+            customTo = new Date(b);
+            if (applyWindow(false)) loadTable();
+          }
+          return;
+        }
+        if (customBox) customBox.classList.remove('show');
+        customFrom = null;
+        customTo = null;
+        if (applyWindow(false)) loadTable();
+      });
+    }
 
-    document.getElementById('pg-prev').addEventListener('click', () => { if (page > 1) { page -= 1; loadTable(); } });
-    document.getElementById('pg-next').addEventListener('click', () => { page += 1; loadTable(); });
-    document.getElementById('btn-csv').addEventListener('click', downloadCsv);
+    if (cApply) {
+      cApply.addEventListener('click', () => {
+        const a = cFrom ? Date.parse(cFrom.value) : NaN;
+        const b = cTo ? Date.parse(cTo.value) : NaN;
+        if (!Number.isFinite(a) || !Number.isFinite(b)) {
+          if (window.GastraToast) window.GastraToast('Pilih tanggal & jam Dari dan Sampai.');
+          return;
+        }
+        if (a >= b) {
+          if (window.GastraToast) window.GastraToast('Waktu Dari harus lebih awal dari Sampai.');
+          return;
+        }
+        customFrom = new Date(a);
+        customTo = new Date(b);
+        logRange = 'custom';
+        setActiveRange('custom');
+        if (applyWindow(false)) loadTable();
+      });
+    }
 
-    document.getElementById('env-pg-prev').addEventListener('click', () => { if (envPage > 1) { envPage -= 1; loadEnvTable(); } });
-    document.getElementById('env-pg-next').addEventListener('click', () => { envPage += 1; loadEnvTable(); });
-    document.getElementById('btn-csv-env').addEventListener('click', downloadEnvCsv);
+    try {
+      if (window.GastraTrendPanel) {
+        window.GastraTrendPanel.create({
+          showCustom: true,
+          initialRange: '24H',
+          initialMetric: 'ppm',
+          refreshMs: 60000,
+        });
+      }
+    } catch (e) {
+      console.error('[gastra] tren historis gagal dibuat:', e);
+    }
 
-    // Penyegaran penuh berkala saat mengikuti live: chart, statistik, dan
-    // tabel selalu berasal dari database yang sama.
-    setInterval(() => { if (liveFollow) loadAll(); }, 60000);
-
-    loadAll();
+    setActiveRange(logRange);
+    if (applyWindow(false)) loadTable();
+    setInterval(() => {
+      if (logRange !== 'custom' && !document.hidden) {
+        if (applyWindow(true)) loadTable();
+      }
+    }, 60000);
   });
 })();

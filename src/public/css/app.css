@@ -1,4 +1,10 @@
 /* GASTRA — komponen flat profesional, tanpa gradasi. */
+:root {
+  --mc-grid: #EDF2F7;
+  --mc-text: #64748B;
+  --mc-cross: #94A3B8;
+  --mc-surface: #FFFFFF;
+}
 .card {
   background: #fff;
   border: 1px solid #e2e8f0;
@@ -156,6 +162,131 @@
 }
 .table tbody td { padding: 10px 12px; border-bottom: 1px solid #e2e8f0; font-weight: 500; }
 .table tbody tr:hover { background: #f8fafc; }
+
+.seg {
+  display: inline-flex;
+  background: #F4F6F8;
+  border: 1px solid #E2E8F0;
+  border-radius: 10px;
+  padding: 3px;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.seg::-webkit-scrollbar { display: none; }
+.seg button {
+  border: 0;
+  background: none;
+  padding: 7px 12px;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #475569;
+  cursor: pointer;
+  white-space: nowrap;
+  flex: none;
+}
+.seg button:hover { color: #1A202C; }
+.seg button.active {
+  background: #fff;
+  color: #0F766E;
+  box-shadow: 0 1px 3px rgba(16, 24, 40, 0.12);
+}
+.trend-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 4px;
+}
+.custom-range {
+  display: none;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+  margin: 4px 0 8px;
+}
+.custom-range.show { display: flex; }
+.custom-range label {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #64748B;
+}
+.trend-input {
+  min-height: 38px;
+  padding: 6px 10px;
+  font-size: 13px;
+  width: auto;
+  min-width: 190px;
+}
+.btn-sm { padding: 8px 14px; font-size: 13px; border-radius: 10px; }
+.trend-stat {
+  font-size: 12px;
+  color: #64748B;
+  padding: 6px 0 4px;
+  font-variant-numeric: tabular-nums;
+}
+.trend-stat b { color: #1A202C; font-weight: 700; }
+.trend-stat-title { font-weight: 700; color: #1A202C; }
+.trend-updated { color: #94A3B8; }
+.trend-chart { position: relative; height: 240px; margin-top: 4px; }
+@media (min-width: 768px) {
+  .trend-chart { height: 280px; }
+}
+.mc { position: relative; }
+.mc canvas { display: block; touch-action: pan-y; }
+.mc-tip {
+  position: absolute;
+  top: 6px;
+  left: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.12s;
+  background: #fff;
+  border: 1px solid #CFD7DE;
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-size: 12px;
+  min-width: 160px;
+  z-index: 3;
+  box-shadow: 0 10px 30px rgba(16, 24, 40, 0.16);
+}
+.mc-tip .tt {
+  color: #64748B;
+  margin-bottom: 4px;
+  white-space: nowrap;
+  font-size: 11px;
+}
+.mc-tip .tr {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  align-items: center;
+  white-space: nowrap;
+}
+.mc-tip .tr span { display: inline-flex; align-items: center; gap: 6px; color: #475569; }
+.mc-tip .tr i { width: 8px; height: 8px; border-radius: 2px; }
+.mc-tip .tr b { color: #1A202C; font-weight: 700; font-variant-numeric: tabular-nums; }
+.chart-overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #fff;
+  opacity: 0.86;
+  z-index: 4;
+  font-size: 13px;
+  font-weight: 600;
+  color: #64748B;
+}
+.chart-overlay.hidden { display: none; }
+.search-input { padding-left: 36px; }
+.field-auto { width: auto; }
+.datalog th, .datalog td { white-space: nowrap; }
+.datalog th:nth-child(n+2), .datalog td:nth-child(n+2) { text-align: right; font-variant-numeric: tabular-nums; }
+.datalog th:nth-child(3), .datalog td:nth-child(3) { text-align: center; }
 
 .chart-wrap { position: relative; height: 260px; }
 @media (min-width: 768px) {

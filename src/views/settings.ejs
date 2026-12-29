@@ -63,6 +63,52 @@
       </section>
 
       <section class="card">
+        <div class="flex items-start justify-between gap-3 mb-1">
+          <div>
+            <h2 class="font-bold text-base md:text-lg">Notifikasi Web Push</h2>
+            <p class="text-[13px] text-muted">Notifikasi browser tetap masuk meskipun tab ditutup</p>
+          </div>
+          <span id="push-status-badge" class="status-badge net-offline">Memeriksa…</span>
+        </div>
+        <p id="push-support-msg" class="text-[13px] text-muted mt-1">Menyiapkan layanan notifikasi…</p>
+        <div class="flex flex-wrap gap-2 mt-3">
+          <button id="push-enable" type="button" class="btn-primary">Aktifkan di Browser Ini</button>
+          <button id="push-test" type="button" class="btn-secondary">Test Notifikasi</button>
+          <button id="push-disable" type="button" class="btn-secondary hidden">Nonaktifkan di Browser Ini</button>
+        </div>
+        <p id="push-msg" class="text-sm font-semibold mt-2"></p>
+
+        <div class="mt-5 border-t border-line pt-4 space-y-3">
+          <label class="flex items-center gap-2 text-sm font-medium">
+            <input id="push-alerts-enabled" type="checkbox" />
+            Aktifkan notifikasi status gas (WASPADA / BAHAYA / kembali normal)
+          </label>
+          <div>
+            <p class="field-label mb-2">Saat status WASPADA atau BAHAYA</p>
+            <div class="space-y-2 text-sm">
+              <label class="flex items-center gap-2">
+                <input id="push-mode-once" type="radio" name="push-repeat" value="once" />
+                Kirim sekali saja saat status berubah
+              </label>
+              <label class="flex items-center gap-2">
+                <input id="push-mode-repeat" type="radio" name="push-repeat" value="repeat" />
+                Kirim berulang selama WASPADA / BAHAYA
+              </label>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-3">
+            <label class="field-label mb-0" for="push-interval">Interval notifikasi berulang (menit, 1–1440)</label>
+            <input id="push-interval" type="number" min="1" max="1440" step="1" class="field field-auto max-w-32" inputmode="numeric" />
+          </div>
+          <div class="flex flex-wrap items-center gap-3">
+            <button id="push-settings-save" type="button" class="btn-primary">Simpan Pengaturan Notifikasi</button>
+            <span id="push-settings-msg" class="text-sm font-semibold"></span>
+          </div>
+          <p class="text-[13px] text-muted">Saat kondisi kembali AMAN dari WASPADA/BAHAYA, notifikasi pemulihan dikirim otomatis. Interval hanya berlaku untuk pengiriman berulang.</p>
+        </div>
+      </section>
+
+      <section class="card">
         <h2 class="font-bold text-base md:text-lg">Akun</h2>
         <p class="text-[13px] text-muted mb-4">Satu akun admin untuk usaha ini.</p>
         <div class="mb-4">
@@ -89,19 +135,14 @@
           <p id="pw-msg" class="text-sm font-semibold"></p>
         </div>
       </section>
-
-      <section class="card">
-        <h2 class="font-bold text-base md:text-lg">Perangkat & MQTT</h2>
-        <p class="text-[13px] text-muted">Samakan pengaturan ini di firmware ESP32 Anda.</p>
-        <div class="mt-3 rounded-xl bg-surface border border-line p-4 text-[13px] font-mono break-all" id="mqtt-info">Memuat…</div>
-      </section>
     </main>
   </div>
 
   <audio id="alarm-audio" src="/sound/notification.wav" preload="auto"></audio>
   <div id="toast" class="toast hidden"></div>
-  <script src="/js/app.js"></script>
-  <script src="/js/notify.js"></script>
-  <script src="/js/settings.js"></script>
+  <script src="/js/app.js?v=20261228c"></script>
+  <script src="/js/notify.js?v=20261228c"></script>
+  <script src="/js/push.js?v=20261228c"></script>
+  <script src="/js/settings.js?v=20261228c"></script>
 </body>
 </html>

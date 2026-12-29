@@ -11,6 +11,7 @@ const pagesRouter = require('./src/routes/pages');
 const apiRouter = require('./src/routes/api');
 const mqttService = require('./src/services/mqtt.service');
 const loggerService = require('./src/services/logger.service');
+const pushService = require('./src/services/push.service');
 
 const app = express();
 const server = http.createServer(app);
@@ -69,6 +70,8 @@ async function boot() {
   } catch (e) {
     console.error('[gastra] gagal memuat ambang:', e.message);
   }
+  pushService.init();
+  console.log(`[gastra] Web Push ${pushService.isConfigured() ? 'aktif' : 'belum dikonfigurasi (VAPID kosong)'}`);
   try {
     mqttService.startMqtt();
   } catch (e) {

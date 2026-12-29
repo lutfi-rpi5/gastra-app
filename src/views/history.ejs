@@ -9,103 +9,73 @@
     <%- include('partials/topbar', { title: 'Riwayat', user, mustChangePassword }) %>
 
     <main class="flex-1 px-4 md:px-8 py-5 md:py-7 max-w-6xl w-full mx-auto space-y-5">
-      <section class="card">
-        <h2 class="font-bold text-base md:text-lg">Filter Waktu</h2>
-        <p class="text-[13px] text-muted mb-4">Lihat data per hari, minggu, bulan, tahun, atau rentang sendiri</p>
-        <div class="flex flex-wrap gap-2 mb-4" id="preset-btns">
-          <button data-preset="today" class="chip chip-active">Hari ini</button>
-          <button data-preset="week" class="chip">Minggu ini</button>
-          <button data-preset="month" class="chip">Bulan ini</button>
-          <button data-preset="year" class="chip">Tahun ini</button>
-        </div>
-        <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
-          <div>
-            <label class="field-label" for="f-from">Dari tanggal</label>
-            <input id="f-from" type="date" class="field" />
-          </div>
-          <div>
-            <label class="field-label" for="f-to">Sampai tanggal</label>
-            <input id="f-to" type="date" class="field" />
-          </div>
-          <div>
-            <label class="field-label" for="f-status">Status</label>
-            <select id="f-status" class="field">
-              <option value="">Semua status</option>
-              <option value="AMAN">Aman</option>
-              <option value="WASPADA">Waspada</option>
-              <option value="BAHAYA">Bahaya</option>
-            </select>
-          </div>
-          <button id="btn-apply" class="btn-primary">Tampilkan</button>
-        </div>
-      </section>
+      <%- include('partials/trend-card', { showCustom: true }) %>
 
-      <section class="card">
-        <h2 class="font-bold text-base md:text-lg mb-1">Grafik</h2>
-        <p class="text-[13px] text-muted mb-3">Otomatis diringkas agar tetap cepat walau data ribuan baris</p>
-        <div class="chart-wrap"><canvas id="hist-chart"></canvas></div>
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4">
-          <div class="stat-box"><p class="stat-label">Tertinggi</p><p class="stat-val" id="st-max">—</p></div>
-          <div class="stat-box"><p class="stat-label">Rata-rata</p><p class="stat-val" id="st-avg">—</p></div>
-          <div class="stat-box"><p class="stat-label">Jumlah data</p><p class="stat-val" id="st-count">—</p></div>
-          <div class="stat-box"><p class="stat-label">Kejadian bahaya</p><p class="stat-val" id="st-bahaya">—</p></div>
+      <section class="card" aria-label="Datalog">
+        <div class="flex flex-wrap items-start gap-3 mb-3">
+          <div>
+            <h2 class="font-bold text-base md:text-lg">Datalog</h2>
+            <p class="text-[13px] text-muted">Semua parameter tercatat dalam satu tabel</p>
+          </div>
+          <span class="text-[12px] text-muted ml-auto" id="log-range">Rentang: 24 jam</span>
         </div>
-      </section>
 
-      <section class="card">
-        <div class="flex items-center justify-between mb-3">
-          <h2 class="font-bold text-base md:text-lg">Tabel Data</h2>
-          <button id="btn-csv" class="btn-secondary text-sm">Unduh CSV</button>
+        <div class="flex flex-wrap items-center gap-2 mb-2">
+          <div class="seg" id="log-range-seg" role="group" aria-label="Rentang datalog">
+            <button type="button" data-range="1H">1 jam</button>
+            <button type="button" data-range="6H">6 jam</button>
+            <button type="button" data-range="24H" class="active">24 jam</button>
+            <button type="button" data-range="7D">7 hari</button>
+            <button type="button" data-range="30D">30 hari</button>
+            <button type="button" data-range="custom">Kustom</button>
+          </div>
         </div>
+        <div class="custom-range" id="log-custom-range">
+          <label>
+            Dari
+            <input type="datetime-local" class="field trend-input" id="log-c-from" />
+          </label>
+          <label>
+            Sampai
+            <input type="datetime-local" class="field trend-input" id="log-c-to" />
+          </label>
+          <button type="button" class="btn-primary btn-sm" id="log-c-apply">Terapkan</button>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 mb-3">
+          <div class="relative flex-1 min-w-[180px] max-w-xs">
+            <svg class="absolute left-3 top-1/2 -translate-y-1/2 text-muted" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input id="log-search" type="text" class="field search-input" placeholder="Cari status atau nilai…" autocomplete="off" />
+          </div>
+          <button id="log-reset" type="button" class="btn-secondary text-sm hidden">Reset filter</button>
+          <button id="btn-csv" type="button" class="btn-primary text-sm ml-auto">Unduh CSV</button>
+        </div>
+
         <div class="overflow-x-auto -mx-5 px-5">
-          <table class="table">
-            <thead>
-              <tr><th>Waktu</th><th>Kadar (ppm)</th><th>Status</th></tr>
-            </thead>
-            <tbody id="tbl-body">
-              <tr><td colspan="3" class="text-center text-muted">Memuat…</td></tr>
-            </tbody>
-          </table>
-        </div>
-        <div class="flex items-center justify-between mt-4">
-          <p id="pg-info" class="text-sm text-muted">—</p>
-          <div class="flex gap-2">
-            <button id="pg-prev" class="btn-secondary text-sm">Sebelumnya</button>
-            <button id="pg-next" class="btn-secondary text-sm">Berikutnya</button>
-          </div>
-        </div>
-      </section>
-
-      <section class="card">
-        <div class="flex items-center justify-between mb-3 gap-3">
-          <div>
-            <h2 class="font-bold text-base md:text-lg">Log Suhu Lemari &amp; Estimasi Gas</h2>
-            <p class="text-[13px] text-muted">Dicatat berkala oleh logger dari topik env perangkat</p>
-          </div>
-          <button id="btn-csv-env" class="btn-secondary text-sm">Unduh CSV</button>
-        </div>
-        <div class="overflow-x-auto -mx-5 px-5">
-          <table class="table">
+          <table class="table datalog">
             <thead>
               <tr>
                 <th>Waktu</th>
-                <th>Suhu (°C)</th>
+                <th>Kadar Gas (ppm)</th>
+                <th>Status</th>
+                <th>Suhu Lemari (°C)</th>
                 <th>Kelembapan (%)</th>
                 <th>Berat (kg)</th>
-                <th>Estimasi Gas (%)</th>
+                <th>Sisa Gas (%)</th>
                 <th>Gas (kg)</th>
               </tr>
             </thead>
-            <tbody id="env-tbl-body">
-              <tr><td colspan="6" class="text-center text-muted">Memuat…</td></tr>
+            <tbody id="tbl-body">
+              <tr><td colspan="8" class="text-center text-muted">Memuat…</td></tr>
             </tbody>
           </table>
         </div>
-        <div class="flex items-center justify-between mt-4">
-          <p id="env-pg-info" class="text-sm text-muted">—</p>
-          <div class="flex gap-2">
-            <button id="env-pg-prev" class="btn-secondary text-sm">Sebelumnya</button>
-            <button id="env-pg-next" class="btn-secondary text-sm">Berikutnya</button>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 mt-4">
+          <p id="pg-info" class="text-sm text-muted">—</p>
+          <div class="flex items-center gap-2">
+            <button id="pg-prev" type="button" class="btn-secondary text-sm">← Sebelumnya</button>
+            <span id="pg-now" class="text-sm text-muted">1 / 1</span>
+            <button id="pg-next" type="button" class="btn-secondary text-sm">Berikutnya →</button>
           </div>
         </div>
       </section>
@@ -114,8 +84,19 @@
 
   <audio id="alarm-audio" src="/sound/notification.wav" preload="auto"></audio>
   <div id="toast" class="toast hidden"></div>
-  <script src="/js/app.js"></script>
-  <script src="/js/notify.js"></script>
-  <script src="/js/history.js"></script>
+  <script src="/js/app.js?v=20261228c"></script>
+  <script src="/js/notify.js?v=20261228c"></script>
+  <script>
+    window.GASTRASET = {
+      warnPpm: <%= thresholds.warnPpm %>,
+      dangerPpm: <%= thresholds.dangerPpm %>,
+      gaugeMaxPpm: <%= thresholds.gaugeMaxPpm %>,
+      tempGaugeMaxC: <%= thresholds.tempGaugeMaxC %>,
+      gasNominalKg: <%= thresholds.gasNominalKg %>,
+    };
+  </script>
+  <script src="/js/trend-chart.js?v=20261228c"></script>
+  <script src="/js/trend-panel.js?v=20261228c"></script>
+  <script src="/js/history.js?v=20261228c"></script>
 </body>
 </html>

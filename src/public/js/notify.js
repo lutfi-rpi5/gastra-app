@@ -15,6 +15,10 @@
 
   async function arm() {
     armed = true;
+    const btn = document.getElementById('btn-notify');
+    if (btn) btn.classList.add('notify-on');
+    const label = document.getElementById('btn-notify-label');
+    if (label) label.textContent = 'Notifikasi Aktif';
     try {
       if ('Notification' in window && Notification.permission === 'default') {
         await Notification.requestPermission();
@@ -50,13 +54,15 @@
         }
       }
       try {
-        if (armed && 'Notification' in window && Notification.permission === 'granted') {
-          new Notification('GASTRA — Bahaya Gas LPG', {
-            body: `Kadar ${Math.round(ppm || 0)} ppm. Segera matikan sumber gas dan buka ventilasi.`,
-            tag: 'gastra-bahaya',
-          });
-        } else if (window.GastraToast) {
-          window.GastraToast(`BAHAYA — kadar gas ${Math.round(ppm || 0)} ppm.`);
+        if (!window.GastraWebPushActive) {
+          if (armed && 'Notification' in window && Notification.permission === 'granted') {
+            new Notification('GASTRA — Bahaya Gas LPG', {
+              body: `Kadar ${Math.round(ppm || 0)} ppm. Segera matikan sumber gas dan buka ventilasi.`,
+              tag: 'gastra-bahaya',
+            });
+          } else if (window.GastraToast) {
+            window.GastraToast(`BAHAYA — kadar gas ${Math.round(ppm || 0)} ppm.`);
+          }
         }
       } catch (_e) { /* abaikan */ }
       // Kedip kartu gauge agar awam teknologi langsung paham.
@@ -71,6 +77,15 @@
   document.addEventListener('DOMContentLoaded', () => {
     const btn = document.getElementById('btn-notify');
     if (btn) btn.addEventListener('click', arm);
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker
+        .getRegistration()
+        .then((reg) => (reg ? reg.pushManager.getSubscription() : null))
+        .then((sub) => {
+          window.GastraWebPushActive = !!sub;
+        })
+        .catch(() => {});
+    }
   });
 
   window.GastraNotify = { arm, handleStatus };

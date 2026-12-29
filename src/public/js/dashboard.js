@@ -1,7 +1,6 @@
-/* dashboard.js — gauge + grafik Blynk-style + statistik.
- * Ambang & skala gauge TIDAK di-hardcode di sini: dashboard.ejs menyuntikkan
- * window.GASTRASET dari server (satu sumber dengan halaman Pengaturan dan
- * firmware ESP32 — lihat alur topik config di mqtt.service.js). */
+/* dashboard.js — gauge, jaringan perangkat, pemakaian LTE, dan timeline.
+ * Kartu Tren Historis ditangani oleh trend-panel.js (canvas custom).
+ * Ambang & skala gauge berasal dari window.GASTRASET yang disuntikkan server. */
 (function () {
   const SET = window.GASTRASET || { warnPpm: 1000, dangerPpm: 2000, gaugeMaxPpm: 1000 };
   const GAUGE_MAX = Number(SET.gaugeMaxPpm) > 0 ? Number(SET.gaugeMaxPpm) : 1000;
@@ -10,15 +9,7 @@
   let gauge = null;
   let tempGauge = null;
   let gasGauge = null;
-  let chart = null;
-  let tempChart = null;
-  let gasTrendChart = null;
   let lteChart = null;
-  // Harus SAMA dengan tombol chip-active di dashboard.ejs.
-  // Dulu default '24H' padahal chip menandai "1 Jam", sehingga rentang yang
-  // tampil bisa tampak "salah" dibanding tombol yang menyala.
-  let currentRange = '1H';
-  let envRange = '24H';
   let lastPpm = null;
   let ltePeriod = 'daily';
   let timelineRange = '24h';
@@ -38,8 +29,6 @@
   }
 
   function chartMissingNote(target, label) {
-    // Chart.js gagal dimuat: jangan diam-diam kosong — tampilkan pesan agar
-    // admin tahu penyebabnya, bukan mengira tidak ada data.
     console.error('[gastra] Chart.js tidak termuat — ' + label + ' tidak dapat digambar.');
     if (!target) return;
     const note = document.createElement('p');
@@ -97,7 +86,6 @@
     lastNet = net;
   }
 
-  // app.js memakai ini untuk status heartbeat (tanpa menambah titik grafik gas).
   window.GastraNetworkUpdate = setNetwork;
 
   function initLteChart() {
@@ -110,6 +98,7 @@
       options: {
         responsive: true,
         maintainAspectRatio: false,
+        animation: false,
         plugins: {
           legend: { display: false },
           tooltip: { callbacks: { label: (ctx2) => formatBytes(ctx2.raw) } },
@@ -132,7 +121,7 @@
       lteChart.data.labels = d.points.map((p) => p.label);
       lteChart.data.datasets[0].data = d.points.map((p) => Number(p.bytes) || 0);
       lteChart.data.datasets[0].backgroundColor = ltePeriod === 'daily' ? '#0F766E' : ltePeriod === 'weekly' ? '#2563EB' : '#7C3AED';
-      lteChart.update();
+      lteChart.update('none');
       const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = formatBytes(v); };
       set('lte-today', d.summary.todayBytes);
       set('lte-week', d.summary.weekBytes);
@@ -191,6 +180,7 @@
         responsive: true,
         maintainAspectRatio: false,
         cutout: '72%',
+        animation: false,
         plugins: { legend: { display: false }, tooltip: { enabled: false } },
       },
     });
@@ -240,6 +230,7 @@
             responsive: true,
             maintainAspectRatio: false,
             cutout: '72%',
+            animation: false,
             plugins: { legend: { display: false }, tooltip: { enabled: false } },
           },
         });
@@ -266,6 +257,7 @@
             responsive: true,
             maintainAspectRatio: false,
             cutout: '72%',
+            animation: false,
             plugins: { legend: { display: false }, tooltip: { enabled: false } },
           },
         });
@@ -381,253 +373,6 @@
     }
   }
 
-  /* ---------------------------------------------------------------------
-   * Chart deret waktu (dipakai grafik kadar gas + tren lingkungan).
-   * Prinsip yang membuat timeline stabil:
-   *  - Data 100% berasal dari API (database), TIDAK ada titik live yang
-   *    ditempel ke ujung chart. Titik live dulu memakai `lastSeen` yang ikut
-   *    berubah saat heartbeat/env, sehingga garis seolah berubah sendiri.
-   *  - Tidak ada pemotongan array di klien (dulu MAX_POINTS=600 menghapus
-   *    sebagian besar data 24 jam segera setelah satu event live masuk).
-   *  - Rentang sumbu X = from/to yang SAMA dengan yang dikirim ke API, dan
-   *    setiap permintaan punya nomor urut + AbortController agar respons
-   *    lama tidak menimpa tombol rentang yang lebih baru.
-   *  - Interpolasi monotone mencegah kurva membelok melewati titik data.
-   * ------------------------------------------------------------------- */
-  function baseLineOptions(cfg) {
-    const y = {
-      beginAtZero: cfg.beginAtZero !== false,
-      ticks: { font: { size: 11 } },
-      grid: { color: '#EDF2F7' },
-    };
-    if (cfg.max !== undefined) y.max = cfg.max;
-    if (cfg.grace !== undefined) y.grace = cfg.grace;
-    if (cfg.yTick) y.ticks.callback = cfg.yTick;
-    return {
-      responsive: true,
-      maintainAspectRatio: false,
-      interaction: { mode: 'nearest', axis: 'x', intersect: false },
-      plugins: {
-        legend: { display: false },
-        tooltip: { callbacks: { label: cfg.tooltipLabel } },
-      },
-      scales: {
-        x: {
-          type: 'time',
-          time: { tooltipFormat: 'dd MMM yyyy HH:mm:ss' },
-          ticks: { maxTicksLimit: 7, font: { size: 11 }, maxRotation: 0, autoSkip: true },
-          grid: { display: false },
-        },
-        y,
-      },
-    };
-  }
-
-  function createLineChart(canvas, cfg) {
-    return new Chart(canvas, {
-      type: 'line',
-      data: {
-        datasets: [{
-          label: cfg.label,
-          data: [],
-          borderColor: cfg.color,
-          backgroundColor: cfg.fill || 'rgba(15,118,110,.08)',
-          fill: true,
-          tension: 0.2,
-          cubicInterpolationMode: 'monotone',
-          pointRadius: 0,
-          pointHoverRadius: 4,
-          borderWidth: 2,
-          spanGaps: false,
-        }],
-      },
-      options: baseLineOptions(cfg),
-    });
-  }
-
-  function initChart() {
-    const ctx = document.getElementById('hist-chart');
-    if (!ctx) return;
-    if (typeof Chart === 'undefined') return chartMissingNote(ctx, 'Grafik riwayat');
-    chart = createLineChart(ctx, {
-      label: 'ppm',
-      color: '#0F766E',
-      fill: 'rgba(15,118,110,.08)',
-      beginAtZero: true,
-      tooltipLabel: (c) => {
-        const v = c.parsed ? c.parsed.y : null;
-        return v === null || v === undefined ? 'Tidak ada data' : 'Kadar gas: ' + Number(v).toFixed(1) + ' ppm';
-      },
-    });
-  }
-
-  function initEnvCharts() {
-    const tempCtx = document.getElementById('temp-chart');
-    if (tempCtx) {
-      if (typeof Chart === 'undefined') {
-        chartMissingNote(tempCtx, 'Tren suhu lemari');
-      } else {
-        tempChart = createLineChart(tempCtx, {
-          label: 'Suhu (°C)',
-          color: '#0F766E',
-          fill: 'rgba(15,118,110,.08)',
-          beginAtZero: false,
-          grace: '10%',
-          tooltipLabel: (c) => {
-            const v = c.parsed ? c.parsed.y : null;
-            return v === null || v === undefined ? 'Tidak ada data' : 'Suhu: ' + Number(v).toFixed(1) + ' °C';
-          },
-        });
-      }
-    }
-
-    const gasCtx = document.getElementById('gas-trend-chart');
-    if (gasCtx) {
-      if (typeof Chart === 'undefined') {
-        chartMissingNote(gasCtx, 'Tren estimasi sisa gas');
-      } else {
-        gasTrendChart = createLineChart(gasCtx, {
-          label: 'Estimasi gas (%)',
-          color: '#2563EB',
-          fill: 'rgba(37,99,235,.08)',
-          beginAtZero: true,
-          max: 100,
-          yTick: (v) => v + '%',
-          tooltipLabel: (c) => {
-            const v = c.parsed ? c.parsed.y : null;
-            if (v === null || v === undefined) return 'Tidak ada data';
-            let text = 'Sisa gas: ' + Number(v).toFixed(1) + '%';
-            const kg = c.raw && Number(c.raw.gasKg);
-            if (Number.isFinite(kg)) text += ' (' + kg.toFixed(2) + ' kg)';
-            return text;
-          },
-        });
-      }
-    }
-  }
-
-  function rangeToMs(r) {
-    if (r === '1H') return 3600 * 1000;
-    if (r === '6H') return 6 * 3600 * 1000;
-    if (r === '7D') return 7 * 24 * 3600 * 1000;
-    return 24 * 3600 * 1000;
-  }
-
-  function setText(id, value) {
-    const el = document.getElementById(id);
-    if (el) el.textContent = value;
-  }
-
-  async function fetchJson(url, signal) {
-    const res = await fetch(url, { signal, headers: { Accept: 'application/json' } });
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const j = await res.json();
-    if (!j.ok) throw new Error(j.message || 'Permintaan gagal');
-    return j.data;
-  }
-
-  let historySeq = 0;
-  let historyAbort = null;
-
-  async function loadHistory() {
-    if (!chart) return;
-    const seq = ++historySeq;
-    if (historyAbort) historyAbort.abort();
-    historyAbort = new AbortController();
-    const range = currentRange;
-    const to = new Date();
-    const from = new Date(to.getTime() - rangeToMs(range));
-    const q = new URLSearchParams({ from: from.toISOString(), to: to.toISOString(), bucket: 'auto' });
-    try {
-      const [hist, stats] = await Promise.all([
-        fetchJson('/api/history?' + q.toString(), historyAbort.signal),
-        fetchJson('/api/stats?' + q.toString(), historyAbort.signal),
-      ]);
-      if (seq !== historySeq) return;
-      chart.options.scales.x.min = from.getTime();
-      chart.options.scales.x.max = to.getTime();
-      chart.data.datasets[0].data = (hist.points || []).map((p) => ({
-        x: new Date(p.t).getTime(),
-        y: p.ppm === null || p.ppm === undefined ? null : Number(p.ppm),
-      }));
-      chart.update('none');
-      setText('st-max', stats.max === null || stats.max === undefined ? '—' : Number(stats.max).toFixed(1) + ' ppm');
-      setText('st-avg', stats.avg === null || stats.avg === undefined ? '—' : Number(stats.avg).toFixed(1) + ' ppm');
-      setText('st-waspada', String((stats.counts && stats.counts.WASPADA) || 0) + 'x');
-      setText('st-bahaya', String((stats.counts && stats.counts.BAHAYA) || 0) + 'x');
-      setText('hist-updated', 'Diperbarui ' + new Date().toLocaleTimeString('id-ID'));
-    } catch (e) {
-      if (e && e.name === 'AbortError') return;
-      console.error('[gastra] gagal memuat riwayat kadar gas:', e);
-      if (seq === historySeq) setText('hist-updated', 'Gagal memuat, mencoba lagi…');
-    }
-  }
-
-  let envSeq = 0;
-  let envAbort = null;
-
-  function toggleEmpty(id, show) {
-    const el = document.getElementById(id);
-    if (el) el.classList.toggle('hidden', !show);
-  }
-
-  function formatEnvStats(stats, field, unit, digits, ids) {
-    const s = (stats && stats[field]) || { min: null, max: null, avg: null, n: 0 };
-    const fmt = (v) => (v === null || v === undefined ? '—' : Number(v).toFixed(digits) + ' ' + unit);
-    setText(ids.min, fmt(s.min));
-    setText(ids.max, fmt(s.max));
-    setText(ids.avg, fmt(s.avg));
-  }
-
-  async function loadEnvHistory() {
-    if (!tempChart && !gasTrendChart) return;
-    const seq = ++envSeq;
-    if (envAbort) envAbort.abort();
-    envAbort = new AbortController();
-    const to = new Date();
-    const from = new Date(to.getTime() - rangeToMs(envRange));
-    const q = new URLSearchParams({ from: from.toISOString(), to: to.toISOString(), bucket: 'auto' });
-    try {
-      const data = await fetchJson('/api/env-history?' + q.toString(), envAbort.signal);
-      if (seq !== envSeq) return;
-      const points = data.points || [];
-      const tempPoints = points.map((p) => ({
-        x: new Date(p.t).getTime(),
-        y: p.temperatureC === null || p.temperatureC === undefined ? null : Number(p.temperatureC),
-      }));
-      const gasPoints = points.map((p) => ({
-        x: new Date(p.t).getTime(),
-        y: p.gasPct === null || p.gasPct === undefined ? null : Number(p.gasPct),
-        gasKg: p.gasKg === null || p.gasKg === undefined ? null : Number(p.gasKg),
-      }));
-      if (tempChart) {
-        tempChart.options.scales.x.min = from.getTime();
-        tempChart.options.scales.x.max = to.getTime();
-        tempChart.data.datasets[0].data = tempPoints;
-        tempChart.update('none');
-      }
-      if (gasTrendChart) {
-        gasTrendChart.options.scales.x.min = from.getTime();
-        gasTrendChart.options.scales.x.max = to.getTime();
-        gasTrendChart.data.datasets[0].data = gasPoints;
-        gasTrendChart.update('none');
-      }
-      const tempHasData = tempPoints.some((p) => p.y !== null && Number.isFinite(p.y));
-      const gasHasData = gasPoints.some((p) => p.y !== null && Number.isFinite(p.y));
-      toggleEmpty('temp-trend-empty', !tempHasData);
-      toggleEmpty('gas-trend-empty', !gasHasData);
-      const stats = data.stats || {};
-      formatEnvStats(stats, 'temperatureC', '°C', 1, { min: 'env-temp-min', max: 'env-temp-max', avg: 'env-temp-avg' });
-      formatEnvStats(stats, 'gasPct', '%', 1, { min: 'env-gas-min', max: 'env-gas-max', avg: 'env-gas-avg' });
-      const stamp = 'Diperbarui ' + new Date().toLocaleTimeString('id-ID');
-      setText('env-temp-updated', stamp);
-      setText('env-gas-updated', stamp);
-    } catch (e) {
-      if (e && e.name === 'AbortError') return;
-      console.error('[gastra] gagal memuat tren lingkungan:', e);
-    }
-  }
-
   function onLive(s) {
     lastPpm = s.ppm;
     setGauge(s.ppm, s.status || 'AMAN');
@@ -636,47 +381,30 @@
     if (window.GastraNotify) window.GastraNotify.handleStatus(s.status || 'AMAN', s.ppm);
   }
 
-  // Dipakai fallback polling di app.js saat socket.io tidak mengalirkan data,
-  // agar gauge tetap menampilkan pembacaan terbaru tanpa menunggu socket.
   window.GastraLiveUpdate = onLive;
 
   document.addEventListener('DOMContentLoaded', () => {
-    // try/catch terpisah: satu komponen gagal tidak boleh mematikan yang lain
-    // (pelajaran dari bug skala waktu yang dulu mematikan seluruh dashboard).
     try { initGauge(); } catch (e) { console.error('[gastra] gauge gagal dibuat:', e); }
     try { initEnvGauges(); } catch (e) { console.error('[gastra] gauge lingkungan gagal dibuat:', e); }
-    try { initChart(); } catch (e) { console.error('[gastra] grafik gagal dibuat:', e); }
-    try { initEnvCharts(); } catch (e) { console.error('[gastra] grafik lingkungan gagal dibuat:', e); }
     try { initLteChart(); } catch (e) { console.error('[gastra] grafik LTE gagal dibuat:', e); }
+    try {
+      if (window.GastraTrendPanel) {
+        window.GastraTrendPanel.create({
+          showCustom: false,
+          initialRange: '24H',
+          initialMetric: 'ppm',
+          refreshMs: 30000,
+        });
+      }
+    } catch (e) { console.error('[gastra] tren historis gagal dibuat:', e); }
+
     setGauge(null, 'AMAN');
     setEnvGauges({});
     setNetwork({ net: 'OFFLINE' });
-    loadHistory();
-    loadEnvHistory();
     loadLteUsage();
     loadTimeline();
-    setInterval(loadHistory, 30000);
-    setInterval(loadEnvHistory, 30000);
     setInterval(loadLteUsage, 60000);
     setInterval(loadTimeline, 60000);
-
-    document.querySelectorAll('#range-btns .chip').forEach((b) => {
-      b.addEventListener('click', () => {
-        document.querySelectorAll('#range-btns .chip').forEach((x) => x.classList.remove('chip-active'));
-        b.classList.add('chip-active');
-        currentRange = b.dataset.range;
-        loadHistory();
-      });
-    });
-
-    document.querySelectorAll('#env-range-btns .chip').forEach((b) => {
-      b.addEventListener('click', () => {
-        document.querySelectorAll('#env-range-btns .chip').forEach((x) => x.classList.remove('chip-active'));
-        b.classList.add('chip-active');
-        envRange = b.dataset.range;
-        loadEnvHistory();
-      });
-    });
 
     document.querySelectorAll('#timeline-range-btns .chip').forEach((b) => {
       b.addEventListener('click', () => {

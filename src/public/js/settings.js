@@ -201,20 +201,6 @@
     loadThresholds(true);
     setInterval(() => loadThresholds(false), 15000);
 
-    (async () => {
-      try {
-        const r = await fetch('/api/live');
-        const j = await r.json();
-        const info = document.getElementById('mqtt-info');
-        if (info && j.ok) {
-          info.innerHTML =
-            'Contoh payload ESP32 (JSON):<br/>' +
-            '{"device_id":"esp32-dapur-01","ppm":' + (j.data.ppm === null ? '42.5' : j.data.ppm) + ',"status":"' + (j.data.status || 'AMAN') + '"}<br/>' +
-            'Status terakhir: ' + (j.data.status || '—') + ' · ESP32: ' + (j.data.online ? 'terhubung' : 'terputus');
-        }
-      } catch (_e) { /* abaikan */ }
-    })();
-
     paint();
   });
 })();

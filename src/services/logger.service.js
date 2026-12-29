@@ -20,6 +20,9 @@ let cached = {
   // Ambang default pabrik — sama dengan default kolom DB dan config.h firmware.
   warnPpm: 1000,
   dangerPpm: 2000,
+  pushAlertsEnabled: true,
+  pushRepeatEnabled: true,
+  pushRepeatIntervalMin: 5,
 };
 let lastIntervalSec = null;
 
@@ -60,11 +63,15 @@ async function loadSetting() {
     }
     const warnPpm = Number(row.warnPpm);
     const dangerPpm = Number(row.dangerPpm);
+    const repeatMin = parseInt(row.pushRepeatIntervalMin, 10);
     cached = {
       loggerEnabled: !!row.loggerEnabled,
       logIntervalSec: row.logIntervalSec,
       warnPpm: Number.isFinite(warnPpm) && warnPpm > 0 ? warnPpm : 1000,
       dangerPpm: Number.isFinite(dangerPpm) && dangerPpm > 0 ? dangerPpm : 2000,
+      pushAlertsEnabled: row.pushAlertsEnabled !== false,
+      pushRepeatEnabled: row.pushRepeatEnabled !== false,
+      pushRepeatIntervalMin: Number.isFinite(repeatMin) ? Math.min(1440, Math.max(1, repeatMin)) : 5,
     };
   } catch (e) {
     const short = String(e.message || e).split('\n').slice(-1)[0];

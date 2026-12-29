@@ -52,6 +52,11 @@ const env = {
   ),
 
   seedUser: process.env.SEED_ADMIN_USER || "admin",
+  vapid: {
+    publicKey: process.env.VAPID_PUBLIC_KEY || "",
+    privateKey: process.env.VAPID_PRIVATE_KEY || "",
+    subject: process.env.VAPID_SUBJECT || "mailto:admin@example.com",
+  },
   gaugeMax: 1000,
   // Skala gauge suhu (DHT11) dan asumsi nominal gas untuk label estimasi.
   tempGaugeMaxC: Math.max(10, toInt(process.env.TEMP_GAUGE_MAX_C, 50)),

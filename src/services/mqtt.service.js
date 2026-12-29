@@ -3,6 +3,7 @@ const env = require('../config/env');
 const deviceState = require('./deviceState');
 const lteUsageService = require('./lteUsage.service');
 const networkEventService = require('./networkEvent.service');
+const pushService = require('./push.service');
 
 let client = null;
 let ioRef = null;
@@ -55,6 +56,7 @@ function handleDataMessage(payload) {
   // Riwayat jaringan dicatat di sini, terpisah dari logger SensorReading.
   const deviceId = msg.device_id || msg.deviceId || deviceState.state.deviceId;
   networkEventService.observe(deviceId, msg.net).catch(() => {});
+  pushService.observeReading(deviceState.state.status, deviceState.state.ppm).catch(() => {});
   emitLive();
   emitPresence(false);
 }

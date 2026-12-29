@@ -20,12 +20,11 @@ router.post('/login', express.urlencoded({ extended: true }), auth.doLogin);
 router.post('/logout', auth.doLogout);
 router.get('/logout', auth.doLogout);
 
-router.get('/', requireAuth, async (req, res) => {
-  const s = await loggerService.loadSetting();
+function thresholdsData(s) {
   // Ambang ppm ikut dikirim ke halaman: teks kartu Batas Aman/Waspada/Bahaya dan
   // skala gauge (dashboard.js) memakai nilai dari DB yang sama dengan yang
   // dikirim ke firmware — bukan angka tetap di EJS.
-  const thresholds = {
+  return {
     warnPpm: s.warnPpm,
     dangerPpm: s.dangerPpm,
     gaugeMaxPpm: loggerService.gaugeMaxFor(s.dangerPpm),
@@ -34,11 +33,16 @@ router.get('/', requireAuth, async (req, res) => {
     tempGaugeMaxC: env.tempGaugeMaxC,
     gasNominalKg: env.gasNominalKg,
   };
-  res.render('dashboard', { ...pageData(req, 'dashboard'), logger: s, thresholds });
+}
+
+router.get('/', requireAuth, async (req, res) => {
+  const s = await loggerService.loadSetting();
+  res.render('dashboard', { ...pageData(req, 'dashboard'), logger: s, thresholds: thresholdsData(s) });
 });
 
 router.get('/history', requireAuth, async (req, res) => {
-  res.render('history', pageData(req, 'history'));
+  const s = await loggerService.loadSetting();
+  res.render('history', { ...pageData(req, 'history'), thresholds: thresholdsData(s) });
 });
 
 router.get('/settings', requireAuth, async (req, res) => {

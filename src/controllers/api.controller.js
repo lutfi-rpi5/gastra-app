@@ -3,6 +3,8 @@ const deviceState = require('../services/deviceState');
 const loggerService = require('../services/logger.service');
 const historyService = require('../services/history.service');
 const envHistoryService = require('../services/envHistory.service');
+const combinedHistoryService = require('../services/combinedHistory.service');
+const pushService = require('../services/push.service');
 const mqttService = require('../services/mqtt.service');
 const lteUsageService = require('../services/lteUsage.service');
 const networkEventService = require('../services/networkEvent.service');
@@ -129,6 +131,41 @@ async function getEnvHistoryTable(req, res) {
   } catch (e) {
     console.error('[api] tabel env gagal:', e.message);
     return res.status(500).json({ ok: false, message: 'Gagal memuat log lingkungan.' });
+  }
+}
+
+async function getTrendHistory(req, res) {
+  const { from, to, error } = parseRange(req.query);
+  if (error) return res.status(400).json({ ok: false, message: error });
+  const bucket = req.query.bucket || 'auto';
+  try {
+    const result = await combinedHistoryService.queryTrend({ from, to, bucket });
+    return res.json({ ok: true, data: result });
+  } catch (e) {
+    console.error('[api] trend history gagal:', e.message);
+    return res.status(500).json({ ok: false, message: 'Gagal memuat tren historis.' });
+  }
+}
+
+async function getDatalog(req, res) {
+  const { from, to, error } = parseRange(req.query);
+  if (error) return res.status(400).json({ ok: false, message: error });
+  const page = Math.max(1, parseInt(req.query.page || '1', 10) || 1);
+  const perPage = Math.min(100, Math.max(1, parseInt(req.query.perPage || '20', 10) || 20));
+  try {
+    const data = await combinedHistoryService.queryDatalog({
+      from,
+      to,
+      page,
+      perPage,
+      status: req.query.status || '',
+      date: req.query.date || '',
+      search: req.query.search || '',
+    });
+    return res.json({ ok: true, data });
+  } catch (e) {
+    console.error('[api] datalog gagal:', e.message);
+    return res.status(500).json({ ok: false, message: 'Gagal memuat datalog.' });
   }
 }
 
@@ -261,6 +298,120 @@ async function getThresholdSetting(_req, res) {
   });
 }
 
+async function getNotificationSettings(_req, res) {
+  const s = await loggerService.loadSetting();
+  return res.json({
+    ok: true,
+    data: {
+      alertsEnabled: s.pushAlertsEnabled,
+      repeatEnabled: s.pushRepeatEnabled,
+      repeatIntervalMin: s.pushRepeatIntervalMin,
+    },
+  });
+}
+
+async function putNotificationSettings(req, res) {
+  const body = req.body || {};
+  const alertsEnabled = !!body.alertsEnabled;
+  const repeatEnabled = !!body.repeatEnabled;
+  const repeatIntervalMin = parseInt(body.repeatIntervalMin, 10);
+  if (!Number.isFinite(repeatIntervalMin) || repeatIntervalMin < 1 || repeatIntervalMin > 1440) {
+    return res.status(400).json({ ok: false, message: 'Interval notifikasi harus 1–1440 menit.' });
+  }
+  try {
+    const prisma = getPrisma();
+    const row = await prisma.appSetting.upsert({
+      where: { id: 1 },
+      update: {
+        pushAlertsEnabled: alertsEnabled,
+        pushRepeatEnabled: repeatEnabled,
+        pushRepeatIntervalMin: repeatIntervalMin,
+      },
+      create: {
+        id: 1,
+        pushAlertsEnabled: alertsEnabled,
+        pushRepeatEnabled: repeatEnabled,
+        pushRepeatIntervalMin: repeatIntervalMin,
+      },
+    });
+    await loggerService.loadSetting();
+    return res.json({
+      ok: true,
+      message: 'Pengaturan notifikasi disimpan.',
+      data: {
+        alertsEnabled: row.pushAlertsEnabled,
+        repeatEnabled: row.pushRepeatEnabled,
+        repeatIntervalMin: row.pushRepeatIntervalMin,
+      },
+    });
+  } catch (e) {
+    console.error('[api] simpan notifikasi gagal:', e.message);
+    return res.status(500).json({ ok: false, message: 'Gagal menyimpan pengaturan notifikasi.' });
+  }
+}
+
+async function getPushConfig(_req, res) {
+  try {
+    const subscribedCount = await pushService.countSubscriptions();
+    return res.json({
+      ok: true,
+      data: {
+        configured: pushService.isConfigured(),
+        publicKey: pushService.getPublicKey(),
+        subscribedCount,
+      },
+    });
+  } catch (e) {
+    console.error('[api] push config gagal:', e.message);
+    return res.status(500).json({ ok: false, message: 'Gagal memuat konfigurasi Web Push.' });
+  }
+}
+
+async function subscribePush(req, res) {
+  try {
+    await pushService.subscribe(req.body || {}, req.headers['user-agent']);
+    const subscribedCount = await pushService.countSubscriptions();
+    return res.json({ ok: true, message: 'Browser ini berhasil berlangganan notifikasi.', data: { subscribedCount } });
+  } catch (e) {
+    console.error('[api] push subscribe gagal:', e.message);
+    return res.status(400).json({ ok: false, message: e.message || 'Subscription tidak valid.' });
+  }
+}
+
+async function unsubscribePush(req, res) {
+  try {
+    const removed = await pushService.unsubscribe(req.body && req.body.endpoint);
+    return res.json({ ok: true, message: removed ? 'Langganan browser ini dihapus.' : 'Langganan tidak ditemukan.' });
+  } catch (e) {
+    console.error('[api] push unsubscribe gagal:', e.message);
+    return res.status(500).json({ ok: false, message: 'Gagal menghapus langganan.' });
+  }
+}
+
+async function testPush(_req, res) {
+  try {
+    if (!pushService.isConfigured()) {
+      return res.status(503).json({ ok: false, message: 'Web Push belum dikonfigurasi di server (VAPID key kosong).' });
+    }
+    const result = await pushService.sendTest();
+    if (!result.total) {
+      return res.status(400).json({
+        ok: false,
+        message: 'Belum ada browser yang berlangganan Web Push. Aktifkan notifikasi di browser ini terlebih dahulu.',
+        data: result,
+      });
+    }
+    return res.json({
+      ok: true,
+      message: `Test notifikasi dikirim (${result.sent}/${result.total} berhasil).`,
+      data: result,
+    });
+  } catch (e) {
+    console.error('[api] test push gagal:', e.message);
+    return res.status(500).json({ ok: false, message: 'Gagal mengirim test notifikasi.' });
+  }
+}
+
 async function putThresholdSetting(req, res) {
   const parsed = parseThresholdInput(req.body);
   if (parsed.error) return res.status(400).json({ ok: false, message: parsed.error });
@@ -308,10 +459,18 @@ module.exports = {
   getHistory,
   getEnvHistory,
   getEnvHistoryTable,
+  getTrendHistory,
+  getDatalog,
   getHistoryTable,
   getStats,
   getLoggerSetting,
   putLoggerSetting,
   getThresholdSetting,
   putThresholdSetting,
+  getNotificationSettings,
+  putNotificationSettings,
+  getPushConfig,
+  subscribePush,
+  unsubscribePush,
+  testPush,
 };

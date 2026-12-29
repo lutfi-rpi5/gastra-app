@@ -142,12 +142,22 @@ MQTT_TOPIC_CONFIG="ISI_PREFIX/gastra/lpg/config"
 MQTT_TOPIC_CONFIG_ACK="ISI_PREFIX/gastra/lpg/config/ack"
 TEMP_GAUGE_MAX_C=50
 GAS_NOMINAL_KG=3
+VAPID_PUBLIC_KEY="GANTI_VAPID_PUBLIC_KEY"
+VAPID_PRIVATE_KEY="GANTI_VAPID_PRIVATE_KEY"
+VAPID_SUBJECT="mailto:admin@example.com"
 ```
 
 Generate secret:
 
 ```bash
 openssl rand -hex 32
+```
+
+Generate VAPID key untuk Web Push (cukup sekali per server, lalu masukkan ke `.env`):
+
+```bash
+cd /home/deploy/gastra
+node -e "const wp=require('web-push'); const k=wp.generateVAPIDKeys(); console.log(k)"
 ```
 
 Gunakan `127.0.0.1` (bukan `localhost`) di `DATABASE_URL` agar tidak terkena masalah resolusi IPv6 di Linux.
@@ -394,6 +404,21 @@ Hasil:
 - Production tetap memakai topik `.../gastra/lpg/config` dan `.../config/ack`.
 - Jangan menjalankan app dev bersamaan dengan production jika `.env` dev masih memakai topik config production.
 
+## 8B. Notifikasi Web Push
+
+Notifikasi status gas memakai Web Push (VAPID) sehingga notifikasi tetap masuk meskipun tab browser ditutup.
+
+- Service Worker: `/sw.js`
+- Subscription browser disimpan di tabel `push_subscriptions` melalui `POST /api/push/subscribe`.
+- Pengaturan di halaman **Pengaturan → Notifikasi Web Push**:
+  - aktif/nonaktif notifikasi status gas;
+  - mode **sekali saja** atau **berulang** saat WASPADA/BAHAYA;
+  - interval pengulangan 1–1440 menit;
+  - tombol **Aktifkan di Browser Ini**, **Test Notifikasi**, dan **Nonaktifkan di Browser Ini**.
+- Saat status kembali AMAN dari WASPADA atau BAHAYA, server mengirim notifikasi pemulihan.
+- Production wajib HTTPS (sudah disiapkan Nginx + Let's Encrypt) dan `.env` harus berisi `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`.
+- Setelah update kode yang menambah migration/tabel notifikasi, jalankan deploy script (otomatis `npx prisma migrate deploy`) lalu restart service.
+
 ## 9. Troubleshooting
 
 ### 9.1 Website tidak bisa dibuka / DNS masih ke halaman parking
@@ -575,7 +600,21 @@ git restore .
 git pull --ff-only origin main
 ```
 
-### 9.12 Backup gagal: `Access denied; you need (at least one of) the PROCESS privilege(s)`
+### 9.12 Web Push: `Web Push belum dikonfigurasi di server (VAPID key kosong)`
+
+**Penyebab:** `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` belum diisi di `.env` atau service belum di-restart.
+
+**Solusi:** generate VAPID key, tambahkan ke `.env`, lalu restart:
+
+```bash
+cd /home/deploy/gastra
+node -e "const wp=require('web-push'); console.log(wp.generateVAPIDKeys())"
+sudo systemctl restart gastra
+```
+
+Cek konfigurasi lewat halaman Pengaturan; gunakan HTTPS saat mengaktifkan Web Push di browser.
+
+### 9.13 Backup gagal: `Access denied; you need (at least one of) the PROCESS privilege(s)`
 
 **Penyebab:** `mysqldump` MySQL 8 mencoba membaca tablespace, sedangkan user aplikasi tidak punya privilege `PROCESS`.
 
@@ -587,7 +626,7 @@ mysqldump --defaults-extra-file=/home/deploy/.my.cnf --no-tablespaces --single-t
 
 Pastikan juga script diawali `cd /home/deploy` agar cron/deploy tidak gagal mengakses working directory `/root`.
 
-### 9.13 Rollback cepat ke commit sebelumnya
+### 9.14 Rollback cepat ke commit sebelumnya
 
 ```bash
 cd /home/deploy/gastra
