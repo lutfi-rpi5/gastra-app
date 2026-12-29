@@ -42,10 +42,13 @@ async function ingestFromPayload(msg, receivedAt = new Date()) {
     await prisma.lteUsageDaily.create({ data: { deviceId, day, bytes } });
     return;
   }
-  // Firmware mengirim counter absolut. Nilai lama yang lebih besar bisa terjadi
-  // bila server sempat menerima data lebih baru (urutan pesan MQTT), jadi jangan
-  // menurunkannya.
-  if (bytes > existing.bytes) {
+  // Untuk hari berjalan, firmware bisa mengirim nilai lebih kecil setelah
+  // sinkronisasi waktu/reboot memperbaiki bucket (dulu sempat terkunci di nilai
+  // NVS lama). Ikuti nilai terbaru agar baris hari ini tidak tersangkut selamanya.
+  // Untuk hari lampau, pertahankan nilai terbesar untuk melindungi dari pesan
+  // MQTT/retained yang datang terlambat.
+  const isToday = day === time.dayKey(receivedAt);
+  if (isToday ? bytes !== existing.bytes : bytes > existing.bytes) {
     await prisma.lteUsageDaily.update({ where: { id: existing.id }, data: { bytes } });
   }
 }
