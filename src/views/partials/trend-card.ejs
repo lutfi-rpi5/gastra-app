@@ -1,15 +1,13 @@
-<section class="card" aria-label="Tren historis">
-  <div class="flex flex-wrap items-start gap-3 mb-3">
+<section class="card trend-card" aria-label="Tren historis">
+  <div class="section-head trend-head">
     <div>
-      <h2 class="font-bold text-base md:text-lg">Tren Historis</h2>
-      <p class="text-[13px] text-muted">Kadar gas, suhu lemari, dan estimasi sisa gas</p>
+      <h2 class="section-title">Tren Historis</h2>
+      <p class="section-sub">Kadar gas, suhu lemari, dan estimasi sisa gas</p>
     </div>
-    <div class="ml-auto flex flex-wrap gap-2">
-      <div class="seg" id="trend-metric-seg" role="group" aria-label="Parameter">
-        <button type="button" data-metric="ppm" class="active">Kadar Gas</button>
-        <button type="button" data-metric="temp">Suhu Lemari</button>
-        <button type="button" data-metric="gasPct">Sisa Gas</button>
-      </div>
+    <div class="seg trend-metrics" id="trend-metric-seg" role="group" aria-label="Parameter">
+      <button type="button" data-metric="ppm" class="active">Kadar Gas</button>
+      <button type="button" data-metric="temp">Suhu Lemari</button>
+      <button type="button" data-metric="gasPct">Sisa Gas</button>
     </div>
   </div>
 
@@ -29,12 +27,26 @@
   <% if (typeof showCustom !== 'undefined' && showCustom) { %>
   <div class="custom-range" id="trend-custom-range">
     <label>
-      Dari
-      <input type="datetime-local" class="field trend-input" id="trend-c-from" />
+      <span>Dari</span>
+      <span class="datetime-inputs">
+        <input type="date" class="field date-input" id="trend-c-from-date" aria-label="Tanggal Dari" />
+        <span class="time-pair">
+          <select class="field time-select" id="trend-c-from-hour" data-time-max="23" aria-label="Jam Dari"></select>
+          <span class="time-sep">:</span>
+          <select class="field time-select" id="trend-c-from-min" data-time-max="59" aria-label="Menit Dari"></select>
+        </span>
+      </span>
     </label>
     <label>
-      Sampai
-      <input type="datetime-local" class="field trend-input" id="trend-c-to" />
+      <span>Sampai</span>
+      <span class="datetime-inputs">
+        <input type="date" class="field date-input" id="trend-c-to-date" aria-label="Tanggal Sampai" />
+        <span class="time-pair">
+          <select class="field time-select" id="trend-c-to-hour" data-time-max="23" aria-label="Jam Sampai"></select>
+          <span class="time-sep">:</span>
+          <select class="field time-select" id="trend-c-to-min" data-time-max="59" aria-label="Menit Sampai"></select>
+        </span>
+      </span>
     </label>
     <button type="button" class="btn-primary btn-sm" id="trend-c-apply">Terapkan</button>
   </div>
@@ -44,5 +56,5 @@
   <div class="trend-chart" id="trend-chart">
     <div class="chart-overlay" id="trend-loading">Memuat data…</div>
   </div>
-  <p class="text-[11px] text-muted mt-2">Bagian kosong berarti data tidak tersedia pada waktu tersebut.</p>
+  <p class="text-[11px] leading-relaxed text-muted mt-2">Bagian kosong berarti data tidak tersedia pada waktu tersebut.</p>
 </section>

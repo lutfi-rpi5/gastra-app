@@ -61,20 +61,6 @@
     });
   }
 
-  function toLocalInput(date) {
-    return (
-      date.getFullYear() +
-      '-' +
-      pad2(date.getMonth() + 1) +
-      '-' +
-      pad2(date.getDate()) +
-      'T' +
-      pad2(date.getHours()) +
-      ':' +
-      pad2(date.getMinutes())
-    );
-  }
-
   function createTrendPanel(opt) {
     opt = opt || {};
     const showCustom = !!opt.showCustom;
@@ -82,8 +68,6 @@
     const metricSeg = document.getElementById('trend-metric-seg');
     const rangeSeg = document.getElementById('trend-range-seg');
     const customBox = document.getElementById('trend-custom-range');
-    const cFrom = document.getElementById('trend-c-from');
-    const cTo = document.getElementById('trend-c-to');
     const cApply = document.getElementById('trend-c-apply');
     const statEl = document.getElementById('trend-stat');
     const chartEl = document.getElementById('trend-chart');
@@ -259,8 +243,14 @@
           setActive(rangeSeg, 'range', r);
           if (r === 'custom') {
             if (customBox) customBox.classList.add('show');
-            if (cFrom && !cFrom.value) cFrom.value = toLocalInput(new Date(Date.now() - 3 * 24 * 3600 * 1000));
-            if (cTo && !cTo.value) cTo.value = toLocalInput(new Date());
+            if (window.GastraDateTime) {
+              if (!window.GastraDateTime.hasPickerValue('trend-c-from')) {
+                window.GastraDateTime.setPicker('trend-c-from', new Date(Date.now() - 3 * 24 * 3600 * 1000));
+              }
+              if (!window.GastraDateTime.hasPickerValue('trend-c-to')) {
+                window.GastraDateTime.setPicker('trend-c-to', new Date());
+              }
+            }
             return;
           }
           if (customBox) customBox.classList.remove('show');
@@ -271,8 +261,9 @@
       }
       if (cApply) {
         cApply.addEventListener('click', () => {
-          const a = cFrom ? Date.parse(cFrom.value) : NaN;
-          const b = cTo ? Date.parse(cTo.value) : NaN;
+          const picker = window.GastraDateTime;
+          const a = picker ? picker.readPickerMs('trend-c-from') : NaN;
+          const b = picker ? picker.readPickerMs('trend-c-to') : NaN;
           if (!Number.isFinite(a) || !Number.isFinite(b)) {
             if (window.GastraToast) window.GastraToast('Pilih tanggal & jam Dari dan Sampai.');
             return;

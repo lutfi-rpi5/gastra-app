@@ -4,7 +4,9 @@
  *    rentang kustom sampai jam & menit, pencarian, pagination, dan CSV.
  */
 (function () {
-  const PER_PAGE = 20;
+  function perPage() {
+    return window.matchMedia && window.matchMedia('(max-width: 639px)').matches ? 8 : 20;
+  }
   const RANGES = {
     '1H': { ms: 3600 * 1000, label: '1 jam' },
     '6H': { ms: 6 * 3600 * 1000, label: '6 jam' },
@@ -24,6 +26,7 @@
   let searchTimer = null;
   let tableSeq = 0;
   let tableAbort = null;
+  let logView = 'grid';
 
   function pad2(v) {
     return String(v).padStart(2, '0');
@@ -38,20 +41,6 @@
   function fmtRangeDate(ms) {
     const d = new Date(ms);
     return `${pad2(d.getDate())} ${MONTHS_ID[d.getMonth()]} ${d.getFullYear()} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
-  }
-
-  function toLocalInput(date) {
-    return (
-      date.getFullYear() +
-      '-' +
-      pad2(date.getMonth() + 1) +
-      '-' +
-      pad2(date.getDate()) +
-      'T' +
-      pad2(date.getHours()) +
-      ':' +
-      pad2(date.getMinutes())
-    );
   }
 
   function badge(status) {
@@ -114,7 +103,7 @@
       from: currentFrom.toISOString(),
       to: currentTo.toISOString(),
       page: String(page),
-      perPage: String(PER_PAGE),
+      perPage: String(perPage()),
     });
     const search = searchValue();
     if (search) q.set('search', search);
@@ -151,14 +140,14 @@
         ? data.rows
             .map(
               (x) => `<tr>
-                <td class="whitespace-nowrap">${fmtDateTime(x.recordedAt)}</td>
-                <td class="font-bold">${fmtCell(x.ppm, 1)}</td>
-                <td>${badge(x.status)}</td>
-                <td>${fmtCell(x.temperatureC, 1)}</td>
-                <td>${fmtCell(x.humidity, 1)}</td>
-                <td>${fmtCell(x.weightKg, 2)}</td>
-                <td class="font-bold">${fmtCell(x.gasPct, 1)}</td>
-                <td>${fmtCell(x.gasKg, 2)}</td>
+                <td data-label="Waktu" class="whitespace-nowrap">${fmtDateTime(x.recordedAt)}</td>
+                <td data-label="Kadar Gas" class="font-bold">${fmtCell(x.ppm, 1)}</td>
+                <td data-label="Status">${badge(x.status)}</td>
+                <td data-label="Suhu Lemari">${fmtCell(x.temperatureC, 1)}</td>
+                <td data-label="Kelembapan">${fmtCell(x.humidity, 1)}</td>
+                <td data-label="Berat">${fmtCell(x.weightKg, 2)}</td>
+                <td data-label="Sisa Gas" class="font-bold">${fmtCell(x.gasPct, 1)}</td>
+                <td data-label="Gas">${fmtCell(x.gasKg, 2)}</td>
               </tr>`
             )
             .join('')
@@ -247,9 +236,39 @@
     const csvBtn = document.getElementById('btn-csv');
     const rangeSeg = document.getElementById('log-range-seg');
     const customBox = document.getElementById('log-custom-range');
-    const cFrom = document.getElementById('log-c-from');
-    const cTo = document.getElementById('log-c-to');
     const cApply = document.getElementById('log-c-apply');
+    const datalogCard = document.querySelector('.datalog-card');
+    const viewSwitch = document.getElementById('log-view-switch');
+
+    function applyLogView(view, persist) {
+      logView = view === 'table' ? 'table' : 'grid';
+      if (datalogCard) {
+        datalogCard.classList.toggle('view-grid', logView === 'grid');
+        datalogCard.classList.toggle('view-table', logView === 'table');
+      }
+      if (viewSwitch) {
+        viewSwitch.querySelectorAll('button[data-view]').forEach((b) => {
+          const active = b.dataset.view === logView;
+          b.classList.toggle('active', active);
+          b.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+      }
+      if (persist) {
+        try { localStorage.setItem('gastra_datalog_view', logView); } catch (_e) { /* abaikan */ }
+      }
+    }
+    try {
+      const savedView = localStorage.getItem('gastra_datalog_view');
+      if (savedView === 'table' || savedView === 'grid') logView = savedView;
+    } catch (_e) { /* abaikan */ }
+    applyLogView(logView, false);
+    if (viewSwitch) {
+      viewSwitch.addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-view]');
+        if (!b) return;
+        applyLogView(b.dataset.view, true);
+      });
+    }
 
     if (searchEl) {
       searchEl.addEventListener('input', () => {
@@ -293,14 +312,21 @@
         setActiveRange(logRange);
         if (logRange === 'custom') {
           if (customBox) customBox.classList.add('show');
-          if (cFrom && !cFrom.value) cFrom.value = toLocalInput(new Date(Date.now() - 24 * 3600 * 1000));
-          if (cTo && !cTo.value) cTo.value = toLocalInput(new Date());
-          const a = cFrom ? Date.parse(cFrom.value) : NaN;
-          const b = cTo ? Date.parse(cTo.value) : NaN;
-          if (Number.isFinite(a) && Number.isFinite(b) && a < b) {
-            customFrom = new Date(a);
-            customTo = new Date(b);
-            if (applyWindow(false)) loadTable();
+          const picker = window.GastraDateTime;
+          if (picker) {
+            if (!picker.hasPickerValue('log-c-from')) {
+              picker.setPicker('log-c-from', new Date(Date.now() - 24 * 3600 * 1000));
+            }
+            if (!picker.hasPickerValue('log-c-to')) {
+              picker.setPicker('log-c-to', new Date());
+            }
+            const a = picker.readPickerMs('log-c-from');
+            const b = picker.readPickerMs('log-c-to');
+            if (Number.isFinite(a) && Number.isFinite(b) && a < b) {
+              customFrom = new Date(a);
+              customTo = new Date(b);
+              if (applyWindow(false)) loadTable();
+            }
           }
           return;
         }
@@ -313,8 +339,9 @@
 
     if (cApply) {
       cApply.addEventListener('click', () => {
-        const a = cFrom ? Date.parse(cFrom.value) : NaN;
-        const b = cTo ? Date.parse(cTo.value) : NaN;
+        const picker = window.GastraDateTime;
+        const a = picker ? picker.readPickerMs('log-c-from') : NaN;
+        const b = picker ? picker.readPickerMs('log-c-to') : NaN;
         if (!Number.isFinite(a) || !Number.isFinite(b)) {
           if (window.GastraToast) window.GastraToast('Pilih tanggal & jam Dari dan Sampai.');
           return;

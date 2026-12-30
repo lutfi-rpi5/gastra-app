@@ -5,41 +5,49 @@
 </head>
 <body class="bg-surface text-ink font-sans antialiased">
   <%- include('partials/sidebar', { active: 'settings' }) %>
-  <div class="md:pl-64 min-h-screen flex flex-col">
+  <div class="lg:pl-64 min-h-screen flex flex-col">
     <%- include('partials/topbar', { title: 'Pengaturan', user, mustChangePassword }) %>
 
-    <main class="flex-1 px-4 md:px-8 py-5 md:py-7 max-w-3xl w-full mx-auto space-y-5">
+    <main class="page-main page-main-narrow">
       <section class="card">
-        <h2 class="font-bold text-base md:text-lg">Pencatat Data (Logger)</h2>
-        <p class="text-[13px] text-muted mb-4">Pengaturan ini tersimpan di server dan tetap berlaku setelah server dimatikan lalu dinyalakan lagi, juga saat Anda keluar.</p>
-        <div class="flex items-center justify-between gap-4 rounded-xl border border-line p-4">
+        <div class="section-head">
           <div>
-            <p class="font-bold text-[15px]">Pencatatan otomatis</p>
-            <p class="text-[13px] text-muted" id="logger-desc"><%= logger.loggerEnabled ? 'Aktif — data sensor disimpan rutin.' : 'Nonaktif — data tidak disimpan.' %></p>
+            <h2 class="section-title">Pencatat Data (Logger)</h2>
+            <p class="section-sub">Tersimpan di server dan tetap berlaku setelah server dimatikan lalu dinyalakan lagi, juga saat Anda keluar.</p>
           </div>
-          <button id="logger-toggle" role="switch" aria-checked="<%= logger.loggerEnabled %>" class="switch <%= logger.loggerEnabled ? 'switch-on' : '' %>">
+        </div>
+        <div class="flex items-center justify-between gap-4 rounded-xl border border-line p-3.5 sm:p-4">
+          <div class="min-w-0">
+            <p class="font-bold text-[14.5px] text-ink">Pencatatan otomatis</p>
+            <p class="text-[12.5px] leading-relaxed text-muted mt-0.5" id="logger-desc"><%= logger.loggerEnabled ? 'Aktif — data sensor disimpan rutin.' : 'Nonaktif — data tidak disimpan.' %></p>
+          </div>
+          <button id="logger-toggle" type="button" role="switch" aria-checked="<%= logger.loggerEnabled %>" aria-label="Aktifkan pencatatan otomatis" class="switch <%= logger.loggerEnabled ? 'switch-on' : '' %>">
             <span class="knob"></span>
           </button>
         </div>
         <div class="mt-4">
           <label class="field-label" for="logger-interval">Jeda simpan (detik, 1–60)</label>
-          <div class="flex gap-3">
-            <input id="logger-interval" type="number" min="1" max="60" step="1" value="<%= logger.logIntervalSec %>" class="field max-w-40" inputmode="numeric" />
-            <button id="logger-save" class="btn-primary">Simpan</button>
+          <div class="flex flex-wrap gap-2.5">
+            <input id="logger-interval" type="number" min="1" max="60" step="1" value="<%= logger.logIntervalSec %>" class="field max-w-32 sm:max-w-40" inputmode="numeric" />
+            <button id="logger-save" class="btn-primary flex-1 sm:flex-none">Simpan</button>
           </div>
-          <p class="text-[13px] text-muted mt-2">Bawaan 5 detik. Jeda 1 detik tidak disarankan karena berisiko ada data yang hilang saat jaringan sibuk — tetapi tetap diperbolehkan.</p>
+          <p class="text-[12.5px] leading-relaxed text-muted mt-2">Bawaan 5 detik. Jeda 1 detik tidak disarankan karena berisiko ada data yang hilang saat jaringan sibuk — tetapi tetap diperbolehkan.</p>
           <p id="logger-warn" class="hidden mt-2 text-[13px] font-semibold text-warn">Interval 1 detik dipilih — Anda menerima risiko kemungkinan data hilang.</p>
-          <p id="logger-msg" class="text-sm font-semibold mt-2"></p>
+          <p id="logger-msg" class="text-[13px] font-semibold mt-2" role="status"></p>
         </div>
       </section>
 
       <section class="card">
-        <h2 class="font-bold text-base md:text-lg">Ambang Status Gas</h2>
-        <p class="text-[13px] text-muted mb-4">
-          Berlaku untuk <strong>website</strong> (gauge & batas status) sekaligus dikirim ke
-          <strong>perangkat ESP32</strong> melalui MQTT agar alat memakai nilai yang sama.
-          Tersimpan permanen di server dan di memori (NVS) ESP32.
-        </p>
+        <div class="section-head">
+          <div>
+            <h2 class="section-title">Ambang Status Gas</h2>
+            <p class="section-sub">
+              Berlaku untuk <strong>website</strong> (gauge &amp; batas status) sekaligus dikirim ke
+              <strong>perangkat ESP32</strong> melalui MQTT agar alat memakai nilai yang sama.
+              Tersimpan permanen di server dan di memori (NVS) ESP32.
+            </p>
+          </div>
+        </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label class="field-label" for="thr-warn">WASPADA mulai (ppm)</label>
@@ -50,12 +58,12 @@
             <input id="thr-danger" type="number" min="200" max="10000" step="10" class="field" inputmode="numeric" />
           </div>
         </div>
-        <div class="flex flex-wrap items-center gap-3 mt-4">
-          <button id="thr-save" class="btn-primary">Simpan &amp; kirim ke perangkat</button>
-          <span id="thr-device" class="text-[13px] text-muted">Memeriksa perangkat…</span>
+        <div class="flex flex-wrap items-center gap-2.5 mt-4">
+          <button id="thr-save" class="btn-primary w-full sm:w-auto">Simpan &amp; kirim ke perangkat</button>
+          <span id="thr-device" class="text-[12.5px] leading-relaxed text-muted">Memeriksa perangkat…</span>
         </div>
-        <p id="thr-msg" class="text-sm font-semibold mt-2"></p>
-        <p class="text-[13px] text-muted mt-2">
+        <p id="thr-msg" class="text-[13px] font-semibold mt-2" role="status"></p>
+        <p class="text-[12.5px] leading-relaxed text-muted mt-2">
           Rentang valid 200–10.000 ppm dengan BAHAYA &gt; WASPADA (validasi sama di web dan firmware).
           Bila ESP32 sedang offline, setelan tetap tersimpan di server dan dikirim otomatis saat perangkat
           tersambung kembali.
@@ -63,59 +71,63 @@
       </section>
 
       <section class="card">
-        <div class="flex items-start justify-between gap-3 mb-1">
+        <div class="section-head">
           <div>
-            <h2 class="font-bold text-base md:text-lg">Notifikasi Web Push</h2>
-            <p class="text-[13px] text-muted">Notifikasi browser tetap masuk meskipun tab ditutup</p>
+            <h2 class="section-title">Notifikasi Web Push</h2>
+            <p class="section-sub">Notifikasi browser tetap masuk meskipun tab ditutup</p>
           </div>
           <span id="push-status-badge" class="status-badge net-offline">Memeriksa…</span>
         </div>
-        <p id="push-support-msg" class="text-[13px] text-muted mt-1">Menyiapkan layanan notifikasi…</p>
-        <div class="flex flex-wrap gap-2 mt-3">
-          <button id="push-enable" type="button" class="btn-primary">Aktifkan di Browser Ini</button>
-          <button id="push-test" type="button" class="btn-secondary">Test Notifikasi</button>
-          <button id="push-disable" type="button" class="btn-secondary hidden">Nonaktifkan di Browser Ini</button>
+        <p id="push-support-msg" class="text-[12.5px] leading-relaxed text-muted">Menyiapkan layanan notifikasi…</p>
+        <div class="grid grid-cols-1 sm:flex sm:flex-wrap gap-2 mt-3">
+          <button id="push-enable" type="button" class="btn-primary w-full sm:w-auto">Aktifkan di Browser Ini</button>
+          <button id="push-test" type="button" class="btn-secondary w-full sm:w-auto">Test Notifikasi</button>
+          <button id="push-disable" type="button" class="btn-secondary w-full sm:w-auto hidden">Nonaktifkan di Browser Ini</button>
         </div>
-        <p id="push-msg" class="text-sm font-semibold mt-2"></p>
+        <p id="push-msg" class="text-[13px] font-semibold mt-2 leading-relaxed" role="status"></p>
 
         <div class="mt-5 border-t border-line pt-4 space-y-3">
-          <label class="flex items-center gap-2 text-sm font-medium">
+          <label class="option-row">
             <input id="push-alerts-enabled" type="checkbox" />
-            Aktifkan notifikasi status gas (WASPADA / BAHAYA / kembali normal)
+            <span>Aktifkan notifikasi status gas (WASPADA / BAHAYA / kembali normal)</span>
           </label>
           <div>
             <p class="field-label mb-2">Saat status WASPADA atau BAHAYA</p>
-            <div class="space-y-2 text-sm">
-              <label class="flex items-center gap-2">
+            <div class="grid grid-cols-1 gap-2 text-sm">
+              <label class="option-row">
                 <input id="push-mode-once" type="radio" name="push-repeat" value="once" />
-                Kirim sekali saja saat status berubah
+                <span>Kirim sekali saja saat status berubah</span>
               </label>
-              <label class="flex items-center gap-2">
+              <label class="option-row">
                 <input id="push-mode-repeat" type="radio" name="push-repeat" value="repeat" />
-                Kirim berulang selama WASPADA / BAHAYA
+                <span>Kirim berulang selama WASPADA / BAHAYA</span>
               </label>
             </div>
           </div>
-          <div class="flex flex-wrap items-center gap-3">
-            <label class="field-label mb-0" for="push-interval">Interval notifikasi berulang (detik, 1–86400)</label>
-            <input id="push-interval" type="number" min="1" max="86400" step="1" class="field field-auto max-w-32" inputmode="numeric" />
+          <div>
+            <label class="field-label" for="push-interval">Interval notifikasi berulang (detik, 1–86400)</label>
+            <input id="push-interval" type="number" min="1" max="86400" step="1" class="field max-w-40" inputmode="numeric" />
           </div>
-          <div class="flex flex-wrap items-center gap-3">
-            <button id="push-settings-save" type="button" class="btn-primary">Simpan Pengaturan Notifikasi</button>
-            <span id="push-settings-msg" class="text-sm font-semibold"></span>
+          <div class="flex flex-wrap items-center gap-2.5 pt-1">
+            <button id="push-settings-save" type="button" class="btn-primary w-full sm:w-auto">Simpan Pengaturan Notifikasi</button>
+            <span id="push-settings-msg" class="text-[13px] font-semibold" role="status"></span>
           </div>
-          <p class="text-[13px] text-muted">Saat kondisi kembali AMAN dari WASPADA/BAHAYA, notifikasi pemulihan dikirim otomatis. Interval hanya berlaku untuk pengiriman berulang.</p>
+          <p class="text-[12.5px] leading-relaxed text-muted">Saat kondisi kembali AMAN dari WASPADA/BAHAYA, notifikasi pemulihan dikirim otomatis. Interval hanya berlaku untuk pengiriman berulang.</p>
         </div>
       </section>
 
       <section class="card">
-        <h2 class="font-bold text-base md:text-lg">Akun</h2>
-        <p class="text-[13px] text-muted mb-4">Satu akun admin untuk usaha ini.</p>
-        <div class="mb-4">
-          <label class="field-label">Nama pengguna</label>
-          <input value="<%= username %>" disabled class="field bg-surface text-muted" />
+        <div class="section-head">
+          <div>
+            <h2 class="section-title">Akun</h2>
+            <p class="section-sub">Satu akun admin untuk usaha ini.</p>
+          </div>
         </div>
-        <h3 class="font-bold text-[15px] mb-2">Ganti kata sandi</h3>
+        <div class="mb-4">
+          <label class="field-label" for="settings-username">Nama pengguna</label>
+          <input id="settings-username" value="<%= username %>" disabled class="field bg-surface text-muted" />
+        </div>
+        <h3 class="font-bold text-[15px] text-ink mb-3">Ganti kata sandi</h3>
         <div class="space-y-3">
           <div>
             <label class="field-label" for="pw-old">Kata sandi lama</label>
@@ -131,8 +143,8 @@
               <input id="pw-confirm" type="password" class="field" autocomplete="new-password" />
             </div>
           </div>
-          <button id="pw-save" class="btn-primary">Ganti kata sandi</button>
-          <p id="pw-msg" class="text-sm font-semibold"></p>
+          <button id="pw-save" class="btn-primary w-full sm:w-auto">Ganti kata sandi</button>
+          <p id="pw-msg" class="text-[13px] font-semibold" role="status"></p>
         </div>
       </section>
     </main>
@@ -140,9 +152,9 @@
 
   <audio id="alarm-audio" src="/sound/notification.wav" preload="auto"></audio>
   <div id="toast" class="toast hidden"></div>
-  <script src="/js/app.js?v=20261229a"></script>
-  <script src="/js/notify.js?v=20261229a"></script>
-  <script src="/js/push.js?v=20261229a"></script>
-  <script src="/js/settings.js?v=20261229a"></script>
+  <script src="/js/app.js?v=20261230c"></script>
+  <script src="/js/notify.js?v=20261230c"></script>
+  <script src="/js/push.js?v=20261230c"></script>
+  <script src="/js/settings.js?v=20261230c"></script>
 </body>
 </html>

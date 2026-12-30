@@ -3,11 +3,14 @@
 <head>
   <%- include('partials/head', { title: 'Tidak ditemukan' }) %>
 </head>
-<body class="bg-surface font-sans min-h-screen flex items-center justify-center px-4">
-  <div class="card max-w-md text-center">
-    <p class="font-extrabold text-5xl text-primary">404</p>
-    <p class="font-bold mt-2">Halaman tidak ditemukan</p>
-    <a href="/" class="btn-primary mt-4 inline-block">Kembali ke Dashboard</a>
-  </div>
+<body class="bg-surface text-ink font-sans antialiased">
+  <main class="auth-shell">
+    <div class="card max-w-sm w-full text-center" style="padding: 28px 22px;">
+      <p class="font-extrabold text-5xl text-primary tracking-tight">404</p>
+      <h1 class="font-extrabold text-lg text-ink mt-3">Halaman tidak ditemukan</h1>
+      <p class="text-[13px] text-muted mt-1.5 leading-relaxed">Alamat yang Anda buka tidak tersedia atau sudah dipindahkan.</p>
+      <a href="/" class="btn-primary w-full mt-5">Kembali ke Dashboard</a>
+    </div>
+  </main>
 </body>
 </html>

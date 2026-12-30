@@ -202,7 +202,7 @@
         lo -= pad;
         hi += pad;
       }
-      if (d.zero) lo = Math.min(0, lo);
+      if (d.zero) lo = Math.max(0, lo);
 
       const yt = niceTicks(lo, hi, H < 260 ? 4 : 5);
       const fmtY = d.fmtY || ((v) => nf(v, yt.step < 1 ? (yt.step < 0.1 ? 2 : 1) : 0));
