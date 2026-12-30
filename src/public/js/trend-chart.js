@@ -100,17 +100,31 @@
       this.d = null;
       this.geo = null;
       this.hi = -1;
+      this.markerHits = [];
+      this.pinned = false;
 
       this.onMove = (e) => this.move(e);
       this.onLeave = () => {
+        if (this.pinned) return;
         this.hi = -1;
         this.tip.style.opacity = '0';
         this.draw();
       };
+      this.onDown = (e) => this.pointerDown(e);
+      this.onDocDown = (e) => {
+        if (!this.pinned) return;
+        if (this.cv.contains(e.target)) return;
+        this.unpin();
+      };
+      this.onKeyDown = (e) => {
+        if (e.key === 'Escape' && this.pinned) this.unpin();
+      };
       this.cv.addEventListener('pointermove', this.onMove);
-      this.cv.addEventListener('pointerdown', this.onMove);
+      this.cv.addEventListener('pointerdown', this.onDown);
       this.cv.addEventListener('pointerleave', this.onLeave);
       this.cv.addEventListener('pointercancel', this.onLeave);
+      document.addEventListener('pointerdown', this.onDocDown);
+      document.addEventListener('keydown', this.onKeyDown);
 
       if (typeof ResizeObserver !== 'undefined') {
         this.ro = new ResizeObserver(() => this.draw());
@@ -122,10 +136,61 @@
       this.draw();
     }
 
-    setData(data) {
-      this.d = data;
+    unpin() {
+      this.pinned = false;
       this.hi = -1;
       this.tip.style.opacity = '0';
+      this.draw();
+    }
+
+    pointerDown(e) {
+      if (!this.d || !this.geo) return;
+      const r = this.cv.getBoundingClientRect();
+      const mx = e.clientX - r.left;
+      const my = e.clientY - r.top;
+      // Area sentuh marker dibuat lega (±26px) agar mudah diklik di mobile.
+      const hitRadius = 26;
+      let best = null;
+      let bestDist = hitRadius * hitRadius;
+      for (const m of this.markerHits || []) {
+        const dx = mx - m.x;
+        const dy = my - m.y;
+        const dist = dx * dx + dy * dy;
+        if (dist <= bestDist) {
+          bestDist = dist;
+          best = m;
+        }
+      }
+      if (best) {
+        this.pinned = true;
+        this.hi = best.k;
+        if (e.cancelable) e.preventDefault();
+        this.draw();
+        return;
+      }
+      if (this.pinned) this.unpin();
+    }
+
+    setData(data) {
+      // Pertahankan tooltip yang sedang dipin pada titik waktu yang sama saat
+      // chart auto-refresh, supaya tidak hilang sendiri sebelum user menutupnya.
+      const keepTime = this.pinned && this.hi >= 0 && this.d && this.d.x ? this.d.x[this.hi] : null;
+      this.d = data;
+      this.tip.style.opacity = '0';
+      if (keepTime != null && data.x && data.x.length) {
+        let best = 0;
+        let bestDiff = Infinity;
+        for (let i = 0; i < data.x.length; i += 1) {
+          const diff = Math.abs(data.x[i] - keepTime);
+          if (diff < bestDiff) {
+            bestDiff = diff;
+            best = i;
+          }
+        }
+        this.hi = best;
+      } else {
+        this.hi = -1;
+      }
       this.draw();
     }
 
@@ -324,6 +389,30 @@
         c.globalAlpha = 1;
       });
 
+      // Marker titik WASPADA/BAHAYA agar lonjakan singkat tetap terlihat jelas.
+      this.markerHits = [];
+      (d.markers || []).forEach((m) => {
+        if (!Number.isFinite(m.k) || !Number.isFinite(m.v)) return;
+        if (m.v < yt.lo || m.v > yt.hi) return;
+        const mx = X(m.k);
+        const my = Y(m.v);
+        this.markerHits.push({ k: m.k, x: mx, y: my });
+        c.beginPath();
+        c.arc(mx, my, 3.6, 0, Math.PI * 2);
+        c.fillStyle = m.color || '#D97706';
+        c.fill();
+        c.strokeStyle = surface;
+        c.lineWidth = 1.5;
+        c.stroke();
+        if (this.hi === m.k) {
+          c.beginPath();
+          c.arc(mx, my, 6.5, 0, Math.PI * 2);
+          c.strokeStyle = m.color || '#D97706';
+          c.lineWidth = 1.5;
+          c.stroke();
+        }
+      });
+
       this.geo = { X, n, padL, pw, a, b };
       if (this.hi >= 0 && this.hi < n) {
         const k = this.hi;
@@ -354,6 +443,10 @@
         if (!html.includes('class="tr"')) {
           html += '<div class="tr"><span>Tidak ada data</span><b>—</b></div>';
         }
+        if (typeof d.tipNote === 'function') {
+          const note = d.tipNote(k);
+          if (note) html += `<div class="tn">${esc(note)}</div>`;
+        }
         this.tip.innerHTML = html;
         this.tip.style.opacity = '1';
         const tw = this.tip.offsetWidth;
@@ -364,9 +457,17 @@
     }
 
     move(e) {
+      if (this.pinned) return;
       if (!this.geo || !this.d) return;
       const r = this.cv.getBoundingClientRect();
       const mx = e.clientX - r.left;
+      const my = e.clientY - r.top;
+      const nearMarker = (this.markerHits || []).some((m) => {
+        const dx = mx - m.x;
+        const dy = my - m.y;
+        return dx * dx + dy * dy <= 26 * 26;
+      });
+      this.cv.style.cursor = nearMarker ? 'pointer' : 'crosshair';
       const g = this.geo;
       const xs = this.d.x;
       const t = g.a + ((mx - g.padL) / g.pw) * (g.b - g.a);

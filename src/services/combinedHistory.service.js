@@ -13,32 +13,53 @@ const env = require('../config/env');
 const AGG_BATCH = 20000;
 const MAX_BATCHES = 200;
 const RAW_MAX_POINTS = 20000;
-const VALID_BUCKETS = ['auto', 'raw', 'minute', 'hour', 'day'];
+const MAX_AUTO_POINTS = 6000;
 const OFFSET_MS = (Number(env.timezoneOffsetMinutes) || 420) * 60 * 1000;
+
+const BUCKET_MS = {
+  '10s': 10 * 1000,
+  '15s': 15 * 1000,
+  '30s': 30 * 1000,
+  minute: 60 * 1000,
+  '2m': 2 * 60 * 1000,
+  '5m': 5 * 60 * 1000,
+  '10m': 10 * 60 * 1000,
+  '15m': 15 * 60 * 1000,
+  '30m': 30 * 60 * 1000,
+  hour: 60 * 60 * 1000,
+  '2h': 2 * 60 * 60 * 1000,
+  '6h': 6 * 60 * 60 * 1000,
+  day: 24 * 60 * 60 * 1000,
+};
+const FIXED_BUCKETS = Object.keys(BUCKET_MS);
+const VALID_BUCKETS = ['auto', 'raw', ...FIXED_BUCKETS];
 
 const ENV_FIELDS = ['temperatureC', 'humidity', 'weightKg', 'gasPct', 'gasKg'];
 const WORST = { AMAN: 0, WASPADA: 1, BAHAYA: 2 };
 
-function floorMs(ms, bucket) {
-  if (bucket === 'minute') return Math.floor((ms + OFFSET_MS) / 60000) * 60000 - OFFSET_MS;
-  if (bucket === 'hour') return Math.floor((ms + OFFSET_MS) / 3600000) * 3600000 - OFFSET_MS;
-  if (bucket === 'day') return Math.floor((ms + OFFSET_MS) / 86400000) * 86400000 - OFFSET_MS;
-  return ms;
-}
-
 function stepMs(bucket) {
-  if (bucket === 'minute') return 60 * 1000;
-  if (bucket === 'hour') return 3600 * 1000;
-  if (bucket === 'day') return 24 * 3600 * 1000;
-  return 0;
+  return bucket === 'raw' ? 0 : BUCKET_MS[bucket] || 0;
 }
 
+function floorMs(ms, bucket) {
+  const step = stepMs(bucket);
+  if (!step) return ms;
+  return Math.floor((ms + OFFSET_MS) / step) * step - OFFSET_MS;
+}
+
+/*
+ * Pilih resolusi otomatis dengan target maksimal ~6000 titik chart.
+ * Rentang pendek (<= 8 jam) memakai data mentah 5 detik; rentang lebih lebar
+ * memakai bucket terdekat yang masih di bawah batas agar tren tetap rapat.
+ */
 function autoBucket(from, to) {
-  const span = to - from;
-  const H = 3600 * 1000;
-  if (span <= 2 * H) return 'raw';
-  if (span <= 48 * H) return 'minute';
-  if (span <= 90 * 24 * H) return 'hour';
+  const span = Math.max(1, to - from);
+  const rawCount = Math.floor(span / 5000) + 1;
+  if (rawCount <= MAX_AUTO_POINTS) return 'raw';
+  for (const name of FIXED_BUCKETS) {
+    const ms = BUCKET_MS[name];
+    if (Math.ceil(span / ms) + 1 <= MAX_AUTO_POINTS) return name;
+  }
   return 'day';
 }
 
@@ -167,6 +188,7 @@ async function queryTrend({ from, to, bucket }) {
   for (let t = start; t <= to.getTime(); t += step) {
     slots.set(t, {
       ppmSum: 0,
+      ppmMax: null,
       ppmN: 0,
       worst: 'AMAN',
       worstRank: -1,
@@ -181,6 +203,7 @@ async function queryTrend({ from, to, bucket }) {
       const v = finiteOrNull(r.ppm);
       if (v === null) continue;
       s.ppmSum += v;
+      if (s.ppmMax === null || v > s.ppmMax) s.ppmMax = v;
       s.ppmN += 1;
       const rank = WORST[r.status] !== undefined ? WORST[r.status] : 0;
       if (rank > s.worstRank) {
@@ -206,7 +229,10 @@ async function queryTrend({ from, to, bucket }) {
   const points = [...slots.entries()].map(([ms, s]) => {
     const p = {
       t: new Date(ms).toISOString(),
-      ppm: s.ppmN > 0 ? round2(s.ppmSum / s.ppmN) : null,
+      // Untuk bucket, simpan puncak ppm agar lonjakan singkat tidak hilang
+      // karena dirata-rata dengan pembacaan latar yang rendah.
+      ppm: s.ppmN > 0 ? round2(s.ppmMax) : null,
+      ppmAvg: s.ppmN > 0 ? round2(s.ppmSum / s.ppmN) : null,
       status: s.ppmN > 0 ? s.worst : null,
     };
     for (const f of ENV_FIELDS) {

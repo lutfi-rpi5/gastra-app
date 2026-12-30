@@ -146,6 +146,21 @@
       const toMs = win.to.getTime();
       const xMin = x.length ? Math.min(fromMs, x[0]) : fromMs;
       const xMax = x.length ? Math.max(toMs, x[x.length - 1]) : toMs;
+      const markers = [];
+      if (metric === 'ppm') {
+        for (let k = 0; k < points.length; k += 1) {
+          const st = String(points[k].status || '').toUpperCase();
+          const v = values[k];
+          if (v === null || v === undefined || !Number.isFinite(Number(v))) continue;
+          if (st === 'BAHAYA' || st === 'WASPADA') {
+            markers.push({
+              k,
+              v: Number(v),
+              color: st === 'BAHAYA' ? '#DC2626' : '#D97706',
+            });
+          }
+        }
+      }
       const series = {
         name: cfg.label,
         color: cfg.color,
@@ -162,6 +177,19 @@
               }
             : cfg.fmt,
       };
+      const tipNote =
+        metric === 'ppm'
+          ? (k) => {
+              const pt = points[k];
+              if (!pt) return '';
+              const parts = [];
+              if (pt.status) parts.push('Status ' + pt.status);
+              if (pt.ppmAvg !== null && pt.ppmAvg !== undefined && Number(pt.ppmAvg) !== Number(pt.ppm)) {
+                parts.push('rata-rata ' + nf(pt.ppmAvg, 1) + ' ppm');
+              }
+              return parts.join(' · ');
+            }
+          : null;
       chart.setData({
         x,
         xMin,
@@ -170,6 +198,8 @@
         fmtY: (v) => nf(v, metric === 'gasPct' ? 0 : 1),
         zero: cfg.zero,
         refs,
+        markers,
+        tipNote,
         empty: cfg.empty,
       });
     }

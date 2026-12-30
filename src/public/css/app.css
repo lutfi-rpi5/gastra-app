@@ -580,6 +580,13 @@ textarea:focus-visible {
 .mc-tip .tr span { display: inline-flex; align-items: center; gap: 6px; color: #475569; }
 .mc-tip .tr i { width: 8px; height: 8px; border-radius: 2px; }
 .mc-tip .tr b { color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; }
+.mc-tip .tn {
+  color: var(--muted);
+  margin-top: 4px;
+  font-size: 11px;
+  line-height: 1.35;
+  white-space: normal;
+}
 .chart-overlay {
   position: absolute;
   inset: 0;
