@@ -83,7 +83,7 @@
                 <div class="gauge-box-sm">
                   <canvas id="gas-gauge"></canvas>
                   <div class="gauge-readout">
-                    <p class="gauge-value"><span id="gas-now">—</span><span class="gauge-unit">%</span></p>
+                    <p class="gauge-value"><span id="gas-now">—</span><span class="gauge-unit" id="gas-unit">%</span></p>
                   </div>
                 </div>
               </div>
@@ -184,8 +184,8 @@
 
   <audio id="alarm-audio" src="/sound/notification.wav" preload="auto"></audio>
   <div id="toast" class="toast hidden"></div>
-  <script src="/js/app.js?v=20261230e"></script>
-  <script src="/js/notify.js?v=20261230e"></script>
+  <script src="/js/app.js?v=20261230f"></script>
+  <script src="/js/notify.js?v=20261230f"></script>
   <script>
     // Ambang & skala gauge dari server (satu sumber dengan halaman Pengaturan
     // dan firmware ESP32). Jangan menulis angka tetap di dashboard.js.
@@ -197,8 +197,8 @@
       gasNominalKg: <%= thresholds.gasNominalKg %>,
     };
   </script>
-  <script src="/js/trend-chart.js?v=20261230e"></script>
-  <script src="/js/trend-panel.js?v=20261230e"></script>
-  <script src="/js/dashboard.js?v=20261230e"></script>
+  <script src="/js/trend-chart.js?v=20261230f"></script>
+  <script src="/js/trend-panel.js?v=20261230f"></script>
+  <script src="/js/dashboard.js?v=20261230f"></script>
 </body>
 </html>

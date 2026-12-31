@@ -36,6 +36,7 @@ const state = {
   scaleFault: null,
   scaleOk: null,
   scaleEnabled: null,
+  scaleMeasurementEnabled: null,
   tempEnabled: null,
   gasKnown: null,
   gasPercent: null,
@@ -103,6 +104,9 @@ function applyEnvironmentFields(msg, { clearMissing = true } = {}) {
   if (msg.scale_ok !== undefined) state.scaleOk = !!msg.scale_ok;
   if (msg.scale_fault !== undefined) state.scaleFault = !!msg.scale_fault;
   if (msg.scale_enabled !== undefined) state.scaleEnabled = !!msg.scale_enabled;
+  if (msg.scale_measurement_enabled !== undefined) {
+    state.scaleMeasurementEnabled = !!msg.scale_measurement_enabled;
+  }
   if (msg.temp_enabled !== undefined) state.tempEnabled = !!msg.temp_enabled;
   if (msg.calibrated !== undefined) state.scaleCalibrated = !!msg.calibrated;
   if (msg.gas_known !== undefined) state.gasKnown = !!msg.gas_known;
@@ -228,6 +232,7 @@ function snapshot() {
     scaleFault: state.scaleFault,
     scaleOk: state.scaleOk,
     scaleEnabled: state.scaleEnabled,
+    scaleMeasurementEnabled: state.scaleMeasurementEnabled,
     tempEnabled: state.tempEnabled,
     gasKnown: state.gasKnown,
     gasPercent: state.gasPercent,

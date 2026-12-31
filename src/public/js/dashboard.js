@@ -318,8 +318,11 @@
     }
 
     // --- Estimasi sisa gas ------------------------------------------------
-    const scaleEnabled = s.scaleEnabled !== false;
+    const scaleHardwareEnabled = s.scaleEnabled !== false;
+    const scaleMeasurementEnabled = s.scaleMeasurementEnabled !== false;
+    const scaleEnabled = scaleHardwareEnabled && scaleMeasurementEnabled;
     const gasKnown =
+      scaleEnabled &&
       s.gasKnown === true &&
       s.gasPercent !== null &&
       s.gasPercent !== undefined &&
@@ -328,10 +331,14 @@
     const gasLabel = gasKnown ? String(s.gasLow || 'OK').toUpperCase() : 'UNKNOWN';
 
     const gasNow = document.getElementById('gas-now');
-    if (gasNow) gasNow.textContent = gasKnown ? pct.toFixed(1) : '—';
+    if (gasNow) gasNow.textContent = gasKnown ? pct.toFixed(1) : (!scaleEnabled ? 'OFF' : '—');
+    const gasUnit = document.getElementById('gas-unit');
+    if (gasUnit) gasUnit.style.visibility = !scaleEnabled ? 'hidden' : '';
     const gasBadge = document.getElementById('gas-badge');
     if (gasBadge) {
-      gasBadge.textContent = gasKnown ? gasLabel : (scaleEnabled ? 'BELUM ADA' : 'OFF');
+      gasBadge.textContent = gasKnown
+        ? gasLabel
+        : (!scaleHardwareEnabled ? 'OFF' : (!scaleMeasurementEnabled ? 'NONAKTIF' : 'BELUM ADA'));
       gasBadge.className =
         'status-badge ' +
         (gasKnown
@@ -349,15 +356,21 @@
       gasKgEl.textContent = gasKnown
         ? (Number.isFinite(kg) ? kg.toFixed(2) : ((pct / 100) * GAS_NOMINAL_KG).toFixed(2)) +
           ' kg dari ' + GAS_NOMINAL_KG + ' kg'
-        : '—';
+        : (!scaleEnabled ? 'Timbangan gas dinonaktifkan' : '—');
     }
 
     const gasNote = document.getElementById('gas-note');
     if (gasNote) {
       if (!gasKnown) {
-        gasNote.textContent = scaleEnabled
-          ? 'Baseline tabung belum diisi. Gunakan menu LCD “Pasang Tabung” atau web config perangkat.'
-          : 'Timbangan dinonaktifkan di config.h. Estimasi gas tidak tersedia.';
+        if (!scaleHardwareEnabled) {
+          gasNote.textContent = 'Timbangan dinonaktifkan di config.h. Estimasi gas tidak tersedia.';
+        } else if (!scaleMeasurementEnabled) {
+          gasNote.textContent =
+            'Timbangan gas dinonaktifkan lewat web config perangkat. Kalibrasi dan baseline tabung tetap tersimpan.';
+        } else {
+          gasNote.textContent =
+            'Baseline tabung belum diisi. Gunakan menu LCD “Pasang Tabung” atau web config perangkat.';
+        }
       } else if (gasLabel === 'BAHAYA') {
         gasNote.textContent = 'Gas hampir habis. Siapkan tabung pengganti sekarang.';
       } else if (gasLabel === 'WASPADA') {
