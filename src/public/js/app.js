@@ -63,6 +63,7 @@
     socket.on('device:status', (s) => {
       setDevice(!!s.online, s.lastSeen);
       if (window.GastraNetworkUpdate) window.GastraNetworkUpdate(s);
+      if (window.GastraLiveUpdate) window.GastraLiveUpdate(s);
     });
     socket.on('sensor:live', (s) => {
       lastLiveAt = Date.now();

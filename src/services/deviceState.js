@@ -197,49 +197,52 @@ function isEnvFresh(now = Date.now()) {
 
 function isOnline() {
   if (!state.lastDataSeen && !state.lastStatusSeen && !state.lastEnvSeen) return false;
-  // Env tetap mengalir saat sensor gas fault (data topic berhenti), jadi env
-  // juga dihitung sebagai bukti perangkat hidup.
-  if (state.lwtOnline === false && !isDataFresh() && !isEnvFresh()) return false;
-  return isDataFresh() || isStatusFresh() || isEnvFresh();
+  // Data gas atau env yang segar adalah bukti perangkat hidup. Env tetap
+  // mengalir saat sensor gas fault (topik data berhenti), jadi env juga
+  // dihitung. Heartbeat status (timeout 90 s) tidak dipakai untuk online agar
+  // dashboard tidak terlihat "tersambung" lama setelah perangkat mati.
+  return isDataFresh() || isEnvFresh();
 }
 
 function snapshot() {
   const online = isOnline();
+  // Saat perangkat offline, jangan terus menampilkan pembacaan terakhir
+  // seolah masih live. Nilai terakhir tetap tersimpan di state internal untuk
+  // logger/history, tetapi snapshot untuk dashboard dikosongkan.
   return {
-    ppm: state.ppm,
-    status: state.status,
+    ppm: online ? state.ppm : null,
+    status: online ? state.status : null,
     deviceId: state.deviceId,
     online,
-    // Saat offline, jangan tampilkan jalur lama seolah masih aktif.
     net: online ? state.net : 'OFFLINE',
-    ip: state.ip,
-    rssiDbm: state.rssiDbm,
-    lteState: state.lteState,
-    lteCsq: state.lteCsq,
-    lteOperator: state.lteOperator,
+    ip: online ? state.ip : null,
+    rssiDbm: online ? state.rssiDbm : null,
+    lteState: online ? state.lteState : null,
+    lteCsq: online ? state.lteCsq : null,
+    lteOperator: online ? state.lteOperator : null,
     lteTotalBytes: state.lteTotalBytes,
     lteDayBytes: state.lteDayBytes,
     lteWeekBytes: state.lteWeekBytes,
     lteMonthBytes: state.lteMonthBytes,
     lteDay: state.lteDay,
-    sensorFault: state.sensorFault,
+    sensorFault: online ? state.sensorFault : false,
     // Lingkungan & timbangan (topik env / status heartbeat).
-    temperatureC: state.temperatureC,
-    humidityPercent: state.humidityPercent,
-    weightKg: state.weightKg,
-    scaleStable: state.scaleStable,
-    scaleCalibrated: state.scaleCalibrated,
-    scaleFault: state.scaleFault,
-    scaleOk: state.scaleOk,
+    temperatureC: online ? state.temperatureC : null,
+    humidityPercent: online ? state.humidityPercent : null,
+    weightKg: online ? state.weightKg : null,
+    scaleStable: online ? state.scaleStable : null,
+    scaleCalibrated: online ? state.scaleCalibrated : null,
+    scaleFault: online ? state.scaleFault : null,
+    scaleOk: online ? state.scaleOk : null,
     scaleEnabled: state.scaleEnabled,
     scaleMeasurementEnabled: state.scaleMeasurementEnabled,
     tempEnabled: state.tempEnabled,
-    gasKnown: state.gasKnown,
-    gasPercent: state.gasPercent,
-    gasKg: state.gasKg,
-    gasLow: state.gasLow,
-    webConfigEnabled: state.webConfigEnabled,
-    netMode: state.netMode,
+    gasKnown: online ? state.gasKnown : false,
+    gasPercent: online ? state.gasPercent : null,
+    gasKg: online ? state.gasKg : null,
+    gasLow: online ? state.gasLow : null,
+    webConfigEnabled: online ? state.webConfigEnabled : null,
+    netMode: online ? state.netMode : null,
     lastSeen: state.lastSeen ? new Date(state.lastSeen).toISOString() : null,
     lastDataSeen: state.lastDataSeen ? new Date(state.lastDataSeen).toISOString() : null,
     lastStatusSeen: state.lastStatusSeen ? new Date(state.lastStatusSeen).toISOString() : null,

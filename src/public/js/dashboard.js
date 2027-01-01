@@ -19,12 +19,15 @@
     AMAN: 'Kondisi dapur aman. Tidak ada indikasi kebocoran gas.',
     WASPADA: 'Ada peningkatan kadar gas. Periksa kompor, selang, dan regulator. Buka ventilasi.',
     BAHAYA: 'Konsentrasi gas berbahaya. Matikan sumber gas, buka ventilasi, jangan nyalakan api atau listrik.',
+    OFFLINE: 'Perangkat sedang tidak terhubung. Data sensor tidak tersedia.',
   };
 
   function statusClass(s) {
+    if (s === 'OFFLINE') return 'net-offline';
     return s === 'BAHAYA' ? 'status-bahaya' : s === 'WASPADA' ? 'status-waspada' : 'status-aman';
   }
   function statusColor(s) {
+    if (s === 'OFFLINE') return '#94A3B8';
     return s === 'BAHAYA' ? '#DC2626' : s === 'WASPADA' ? '#D97706' : '#059669';
   }
 
@@ -186,7 +189,7 @@
     });
   }
 
-  function setGauge(ppm, status) {
+  function setGauge(ppm, status, lastSeen) {
     const el = document.getElementById('ppm-now');
     if (el) el.textContent = ppm === null || ppm === undefined ? '—' : (ppm > GAUGE_MAX ? '>' + GAUGE_MAX : Number(ppm).toFixed(1));
     const badge = document.getElementById('gauge-status');
@@ -206,7 +209,12 @@
       gauge.update('none');
     }
     const upd = document.getElementById('ppm-updated');
-    if (upd) upd.textContent = 'Diperbarui ' + new Date().toLocaleTimeString('id-ID');
+    if (upd) {
+      upd.textContent =
+        status === 'OFFLINE'
+          ? 'Data terakhir: ' + (lastSeen ? new Date(lastSeen).toLocaleString('id-ID') : '—')
+          : 'Diperbarui ' + new Date().toLocaleTimeString('id-ID');
+    }
   }
 
   function initEnvGauges() {
@@ -277,10 +285,13 @@
 
   function setEnvGauges(s) {
     s = s || {};
+    const offline = s.online === false;
     const updated = s.lastEnvSeen || s.lastSeen;
-    const updatedText = updated
-      ? 'Diperbarui ' + new Date(updated).toLocaleTimeString('id-ID')
-      : 'Menunggu data…';
+    const updatedText = offline
+      ? 'Data terakhir: ' + (updated ? new Date(updated).toLocaleString('id-ID') : '—')
+      : updated
+        ? 'Diperbarui ' + new Date(updated).toLocaleTimeString('id-ID')
+        : 'Menunggu data…';
 
     // --- Suhu DHT11 -------------------------------------------------------
     const tempEnabled = s.tempEnabled !== false;
@@ -292,13 +303,15 @@
     if (tempNow) tempNow.textContent = tempValid ? temp.toFixed(1) : '—';
     const tempBadge = document.getElementById('temp-badge');
     if (tempBadge) {
-      tempBadge.textContent = !tempEnabled ? 'OFF' : (tempValid ? 'OK' : 'N/A');
-      tempBadge.className = 'status-badge ' + (tempValid ? 'status-aman' : 'net-offline');
+      tempBadge.textContent = offline ? 'OFFLINE' : !tempEnabled ? 'OFF' : (tempValid ? 'OK' : 'N/A');
+      tempBadge.className = 'status-badge ' + (tempValid && !offline ? 'status-aman' : 'net-offline');
     }
     const tempNote = document.getElementById('temp-note');
     if (tempNote) {
       const humidity = Number(s.humidityPercent);
-      if (!tempEnabled) {
+      if (offline) {
+        tempNote.textContent = 'Perangkat sedang offline — pembacaan suhu tidak tersedia.';
+      } else if (!tempEnabled) {
         tempNote.textContent = 'Sensor DHT11 dinonaktifkan di config.h.';
       } else if (!tempValid) {
         tempNote.textContent = 'Sensor DHT11 tidak terbaca. Cek wiring dan suplai 3,3 V.';
@@ -331,17 +344,19 @@
     const gasLabel = gasKnown ? String(s.gasLow || 'OK').toUpperCase() : 'UNKNOWN';
 
     const gasNow = document.getElementById('gas-now');
-    if (gasNow) gasNow.textContent = gasKnown ? pct.toFixed(1) : (!scaleEnabled ? 'OFF' : '—');
+    if (gasNow) gasNow.textContent = offline ? '—' : gasKnown ? pct.toFixed(1) : (!scaleEnabled ? 'OFF' : '—');
     const gasUnit = document.getElementById('gas-unit');
-    if (gasUnit) gasUnit.style.visibility = !scaleEnabled ? 'hidden' : '';
+    if (gasUnit) gasUnit.style.visibility = !scaleEnabled && !offline ? 'hidden' : '';
     const gasBadge = document.getElementById('gas-badge');
     if (gasBadge) {
-      gasBadge.textContent = gasKnown
-        ? gasLabel
-        : (!scaleHardwareEnabled ? 'OFF' : (!scaleMeasurementEnabled ? 'NONAKTIF' : 'BELUM ADA'));
+      gasBadge.textContent = offline
+        ? 'OFFLINE'
+        : gasKnown
+          ? gasLabel
+          : (!scaleHardwareEnabled ? 'OFF' : (!scaleMeasurementEnabled ? 'NONAKTIF' : 'BELUM ADA'));
       gasBadge.className =
         'status-badge ' +
-        (gasKnown
+        (!offline && gasKnown
           ? gasLabel === 'BAHAYA'
             ? 'status-bahaya'
             : gasLabel === 'WASPADA'
@@ -353,15 +368,19 @@
     const gasKgEl = document.getElementById('gas-kg');
     if (gasKgEl) {
       const kg = Number(s.gasKg);
-      gasKgEl.textContent = gasKnown
-        ? (Number.isFinite(kg) ? kg.toFixed(2) : ((pct / 100) * GAS_NOMINAL_KG).toFixed(2)) +
-          ' kg dari ' + GAS_NOMINAL_KG + ' kg'
-        : (!scaleEnabled ? 'Timbangan gas dinonaktifkan' : '—');
+      gasKgEl.textContent = offline
+        ? '—'
+        : gasKnown
+          ? (Number.isFinite(kg) ? kg.toFixed(2) : ((pct / 100) * GAS_NOMINAL_KG).toFixed(2)) +
+            ' kg dari ' + GAS_NOMINAL_KG + ' kg'
+          : (!scaleEnabled ? 'Timbangan gas dinonaktifkan' : '—');
     }
 
     const gasNote = document.getElementById('gas-note');
     if (gasNote) {
-      if (!gasKnown) {
+      if (offline) {
+        gasNote.textContent = 'Perangkat sedang offline — estimasi gas tidak tersedia.';
+      } else if (!gasKnown) {
         if (!scaleHardwareEnabled) {
           gasNote.textContent = 'Timbangan dinonaktifkan di config.h. Estimasi gas tidak tersedia.';
         } else if (!scaleMeasurementEnabled) {
@@ -380,18 +399,21 @@
       }
     }
     if (gasGauge) {
-      gasGauge.data.datasets[0].data = gasKnown ? [pct, 100 - pct] : [0, 100];
-      gasGauge.data.datasets[0].backgroundColor = [gasKnown ? gasLowColor(gasLabel) : '#CBD5E1', '#EDF2F7'];
+      const showGas = gasKnown && !offline;
+      gasGauge.data.datasets[0].data = showGas ? [pct, 100 - pct] : [0, 100];
+      gasGauge.data.datasets[0].backgroundColor = [showGas ? gasLowColor(gasLabel) : '#CBD5E1', '#EDF2F7'];
       gasGauge.update('none');
     }
   }
 
   function onLive(s) {
-    lastPpm = s.ppm;
-    setGauge(s.ppm, s.status || 'AMAN');
+    s = s || {};
+    const offline = s.online === false;
+    lastPpm = offline ? null : s.ppm;
+    setGauge(offline ? null : s.ppm, offline ? 'OFFLINE' : (s.status || 'AMAN'), s.lastDataSeen || s.lastSeen);
     setNetwork(s);
     try { setEnvGauges(s); } catch (e) { console.error('[gastra] gauge lingkungan gagal diperbarui:', e); }
-    if (window.GastraNotify) window.GastraNotify.handleStatus(s.status || 'AMAN', s.ppm);
+    if (window.GastraNotify) window.GastraNotify.handleStatus(offline ? 'OFFLINE' : (s.status || 'AMAN'), offline ? null : s.ppm);
   }
 
   window.GastraLiveUpdate = onLive;
